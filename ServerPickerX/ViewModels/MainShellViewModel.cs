@@ -529,8 +529,8 @@ namespace ServerPickerX.ViewModels
             {
                 StartupRuleWarningMessage = (TotalOwnedRulesAcrossAllGames, LegacyRulesAcrossSystem) switch
                 {
-                    (> 0, > 0) => $"Detected {TotalOwnedRulesAcrossAllGames} active ServerPicker+-owned rule(s) and {LegacyRulesAcrossSystem} legacy Server Picker X rule(s).",
-                    (> 0, 0) => $"Detected {TotalOwnedRulesAcrossAllGames} active ServerPicker+-owned rule(s) from a previous session.",
+                    ( > 0, > 0) => $"Detected {TotalOwnedRulesAcrossAllGames} active ServerPicker+-owned rule(s) and {LegacyRulesAcrossSystem} legacy Server Picker X rule(s).",
+                    ( > 0, 0) => $"Detected {TotalOwnedRulesAcrossAllGames} active ServerPicker+-owned rule(s) from a previous session.",
                     (0, > 0) => $"Detected {LegacyRulesAcrossSystem} legacy Server Picker X rule(s). Review under Recovery to migrate or remove.",
                     _ => string.Empty
                 };

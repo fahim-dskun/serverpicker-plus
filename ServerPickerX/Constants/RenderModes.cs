@@ -29,7 +29,7 @@ namespace ServerPickerX.Constants
 
         public static Win32RenderingMode ResolveWindowsRenderMode(string renderMode)
         {
-            switch(renderMode)
+            switch (renderMode)
             {
                 case Vulkan:
                     return Win32RenderingMode.Vulkan;
@@ -39,7 +39,7 @@ namespace ServerPickerX.Constants
                     return Win32RenderingMode.Wgl;
                 default:
                     return Win32RenderingMode.Software;
-            };
+            }
         }
 
         public static X11RenderingMode ResolveLinuxRenderMode(string renderMode)
