@@ -5,9 +5,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
-using Optris.Icons.Avalonia;
-using Optris.Icons.Avalonia.FontAwesome;
-using Optris.Icons.Avalonia.MaterialDesign;
 using ServerPickerX;
 using ServerPickerX.Controls;
 using ServerPickerX.Helpers;
@@ -143,10 +140,6 @@ namespace ServerPickerPlus.Preview
 
         public static AppBuilder BuildAvaloniaApp()
         {
-            IconProvider.Current
-                .Register<FontAwesomeIconProvider>()
-                .Register<MaterialDesignIconProvider>();
-
             return AppBuilder.Configure<App>()
                 .UsePlatformDetect()
                 .WithInterFont()

@@ -171,10 +171,11 @@ namespace ServerPickerX.Services.Network
             }
 
             // 5. Firewall availability & owned rules
-            bool fwAvailable = await _firewallService.IsFirewallAvailableAsync(cancellationToken);
-            IReadOnlyList<FirewallOwnershipRule> ownedRules = await _firewallService.GetOwnedRulesAsync(includeLegacy: true, cancellationToken);
-            int spPlusCount = ownedRules.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus);
-            int legacyCount = ownedRules.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX);
+            FirewallInspectionResult fwInspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, cancellationToken);
+            bool fwAvailable = fwInspection.IsFirewallAvailable && fwInspection.Succeeded;
+            IReadOnlyList<FirewallOwnershipRule> ownedRules = fwInspection.Rules;
+            int spPlusCount = ownedRules.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled);
+            int legacyCount = ownedRules.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX && r.IsEnabled);
 
             checks.Add(new DiagnosticCheckItem
             {
@@ -182,8 +183,10 @@ namespace ServerPickerX.Services.Network
                 Severity = fwAvailable ? DiagnosticSeverity.Healthy : DiagnosticSeverity.Warning,
                 StatusText = fwAvailable ? "Available" : "Restricted / Unavailable",
                 Detail = fwAvailable
-                    ? $"Firewall interface accessible. {spPlusCount} ServerPicker+-owned rule(s) active · {legacyCount} legacy Server Picker X rule(s) detected."
-                    : "Firewall interface could not be opened (elevation may be required on Windows/Linux)."
+                    ? $"Firewall interface accessible. {spPlusCount} active ServerPicker+-owned rule(s) · {legacyCount} legacy Server Picker X rule(s) detected."
+                    : (string.IsNullOrWhiteSpace(fwInspection.ErrorMessage)
+                        ? "Firewall interface could not be opened (elevation may be required on Windows/Linux)."
+                        : $"Firewall inspection failed: {fwInspection.ErrorMessage}")
             });
 
             // 6. Read-only VPN / Virtual Adapter / Legacy Conflict Checks

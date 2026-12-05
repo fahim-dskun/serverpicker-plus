@@ -91,8 +91,13 @@ namespace ServerPickerX.Tests.Services.Lifecycle
         public async Task LifecycleCoordinator_CleanupFailure_ReportsFailureWithoutFalseSuccess()
         {
             var fwMock = new Mock<ISystemFirewallService>();
-            fwMock.Setup(f => f.GetOwnedRulesAsync(false, It.IsAny<CancellationToken>()))
-                  .ReturnsAsync([new FirewallOwnershipRule { RuleName = "ServerPickerPlus_cs2_fra_1234", Origin = FirewallRuleOrigin.ServerPickerPlus }]);
+            fwMock.Setup(f => f.InspectOwnedRulesAsync(false, It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new FirewallInspectionResult
+                  {
+                      Succeeded = true,
+                      IsFirewallAvailable = true,
+                      Rules = [new FirewallOwnershipRule { RuleName = "ServerPickerPlus_cs2_fra_1234", Origin = FirewallRuleOrigin.ServerPickerPlus, IsEnabled = true }]
+                  });
             fwMock.Setup(f => f.RemoveAllOwnedRulesAsync(false, It.IsAny<CancellationToken>()))
                   .ReturnsAsync(new FirewallCleanupResult
                   {

@@ -1,4 +1,5 @@
 using MsBox.Avalonia.Enums;
+using ServerPickerX.Helpers;
 using ServerPickerX.Models;
 using ServerPickerX.Services.Localizations;
 using ServerPickerX.Services.Loggers;
@@ -22,6 +23,7 @@ namespace ServerPickerX.Services.SystemFirewalls
         private readonly IMessageBoxService _messageBoxService;
         private readonly IProcessService _processService;
         private readonly IFirewallOwnershipService _ownershipService;
+        private readonly Func<IReadOnlyList<string>, CancellationToken, Task<(int ExitCode, string StdOut, string StdErr)>>? _commandRunnerOverride;
         private readonly SemaphoreSlim _operationLock = new(1, 1);
 
         [GeneratedRegex(@"--comment\s+""?(?<comment>[^""\s]+)""?", RegexOptions.Compiled)]
@@ -36,12 +38,24 @@ namespace ServerPickerX.Services.SystemFirewalls
             IMessageBoxService messageBoxService,
             IProcessService processService,
             IFirewallOwnershipService ownershipService)
+            : this(loggerService, localizationService, messageBoxService, processService, ownershipService, commandRunnerOverride: null)
+        {
+        }
+
+        internal LinuxFirewallService(
+            ILoggerService loggerService,
+            ILocalizationService localizationService,
+            IMessageBoxService messageBoxService,
+            IProcessService processService,
+            IFirewallOwnershipService ownershipService,
+            Func<IReadOnlyList<string>, CancellationToken, Task<(int ExitCode, string StdOut, string StdErr)>>? commandRunnerOverride)
         {
             _loggerService = loggerService;
             _localizationService = localizationService;
             _messageBoxService = messageBoxService;
             _processService = processService;
             _ownershipService = ownershipService;
+            _commandRunnerOverride = commandRunnerOverride;
         }
 
         public async Task BlockServersAsync(ObservableCollection<ServerModel> serverModels)
@@ -174,32 +188,33 @@ namespace ServerPickerX.Services.SystemFirewalls
                     string serverKey = GetServerKey(server);
                     string comment = _ownershipService.BuildLinuxComment(gameId, serverKey);
 
-                    bool removed = await RemoveRulesMatchingCommentAsync(comment, cancellationToken);
-                    if (removed)
+                    if (!await RemoveRulesMatchingCommentAsync(comment, cancellationToken))
                     {
-                        succeededCount++;
-                    }
-                    else
-                    {
-                        // Also try removing legacy direct INPUT rule matching exact validated IPs if present
-                        IReadOnlyList<string> validIps = _ownershipService.ValidateAndNormalizeIpv4Addresses(
-                            server.RelayModels.Select(r => r.IPv4));
-                        if (validIps.Count > 0)
+                        (int listExit, string _, string err) = await InspectChainOutputAsync(cancellationToken);
+                        if (listExit != 0 && !IsMissingChainError(err))
                         {
-                            string ipCsv = string.Join(",", validIps);
-                            await RunIptablesAsync(["-D", "INPUT", "-s", ipCsv, "-j", "DROP"], cancellationToken);
+                            string msg = string.IsNullOrWhiteSpace(err) ? $"iptables exited with {listExit}" : err;
+                            await _loggerService.LogWarningAsync($"iptables inspect failed during unblock for '{serverKey}': {msg}");
+                            failedItems.Add(new FirewallItemError(serverKey, msg));
+                            continue;
                         }
-
-                        succeededCount++;
                     }
+
+                    // Unsafe fallback deleting direct INPUT rules by IP was removed: IP alone does not prove ownership.
+                    succeededCount++;
                 }
 
+                bool allSucceeded = failedItems.Count == 0;
                 return new FirewallOperationResult
                 {
-                    Succeeded = failedItems.Count == 0,
+                    Succeeded = allSucceeded,
                     AttemptedCount = servers.Count,
                     SucceededCount = succeededCount,
-                    FailedItems = failedItems
+                    StateVerified = allSucceeded,
+                    FailedItems = failedItems,
+                    ErrorMessage = allSucceeded
+                        ? string.Empty
+                        : $"Unblock servers: {failedItems.Count} of {servers.Count} Linux firewall rules failed ({string.Join("; ", failedItems.Take(2).Select(f => $"{f.ItemKey}: {f.Message}"))}). Log: {AppPaths.GetLogFilePath()}"
                 };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -218,24 +233,37 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
         }
 
-        public async Task<IReadOnlyList<FirewallOwnershipRule>> GetOwnedRulesAsync(
+        public async Task<FirewallInspectionResult> InspectOwnedRulesAsync(
             bool includeLegacy = true,
             CancellationToken cancellationToken = default)
         {
             await _operationLock.WaitAsync(cancellationToken);
             try
             {
-                return await InspectOwnedChainRulesAsync(cancellationToken);
+                return await InspectOwnedChainWithStatusAsync(cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 await _loggerService.LogErrorAsync("Failed to inspect Linux iptables rules", ex.Message);
-                return [];
+                return new FirewallInspectionResult
+                {
+                    Succeeded = false,
+                    IsFirewallAvailable = false,
+                    ErrorMessage = ex.Message
+                };
             }
             finally
             {
                 _operationLock.Release();
             }
+        }
+
+        public async Task<IReadOnlyList<FirewallOwnershipRule>> GetOwnedRulesAsync(
+            bool includeLegacy = true,
+            CancellationToken cancellationToken = default)
+        {
+            FirewallInspectionResult result = await InspectOwnedRulesAsync(includeLegacy, cancellationToken);
+            return result.Rules;
         }
 
         public async Task<FirewallCleanupResult> RemoveAllOwnedRulesAsync(
@@ -245,35 +273,66 @@ namespace ServerPickerX.Services.SystemFirewalls
             await _operationLock.WaitAsync(cancellationToken);
             try
             {
-                IReadOnlyList<FirewallOwnershipRule> existing = await InspectOwnedChainRulesAsync(cancellationToken);
-                if (existing.Count == 0)
-                {
-                    // Ensure jump/chain are cleanly removed if present
-                    await DetachAndDeleteChainAsync(cancellationToken);
-                    return new FirewallCleanupResult { Succeeded = true, AlreadyAbsentCount = 1 };
-                }
-
-                (int flushExit, _, string flushErr) = await RunIptablesAsync(["-F", FirewallOwnershipService.LinuxChainName], cancellationToken);
-                if (flushExit != 0)
+                FirewallInspectionResult inspection = await InspectOwnedChainWithStatusAsync(cancellationToken);
+                if (!inspection.Succeeded)
                 {
                     return new FirewallCleanupResult
                     {
                         Succeeded = false,
-                        FailedCount = existing.Count,
-                        Errors = [new FirewallItemError(FirewallOwnershipService.LinuxChainName, flushErr)]
+                        Errors = [new FirewallItemError(FirewallOwnershipService.LinuxChainName, inspection.ErrorMessage)]
                     };
                 }
 
-                await DetachAndDeleteChainAsync(cancellationToken);
+                IReadOnlyList<FirewallOwnershipRule> existing = inspection.Rules;
+                var removedNames = new List<string>();
+                var errors = new List<FirewallItemError>();
 
-                IReadOnlyList<FirewallOwnershipRule> remaining = await InspectOwnedChainRulesAsync(cancellationToken);
+                // Remove ONLY rules carrying our verified spplus:v1: comment prefix (never flush unknown rules)
+                foreach (string comment in existing.Select(r => r.RuleName).Distinct(StringComparer.Ordinal))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (await RemoveRulesMatchingCommentAsync(comment, cancellationToken))
+                    {
+                        removedNames.Add(comment);
+                    }
+                    else
+                    {
+                        errors.Add(new FirewallItemError(comment, "Rule could not be deleted from SERVERPICKER_PLUS chain."));
+                    }
+                }
+
+                // Detach and delete SERVERPICKER_PLUS ONLY if zero rules remain inside the chain
+                (int postExit, string postStdOut, string postErr) = await InspectChainOutputAsync(cancellationToken);
+                if (postExit == 0)
+                {
+                    bool hasAnyRemainingRules = postStdOut
+                        .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Any(l => l.StartsWith($"-A {FirewallOwnershipService.LinuxChainName}", StringComparison.Ordinal));
+
+                    if (!hasAnyRemainingRules)
+                    {
+                        await DetachAndDeleteChainAsync(cancellationToken);
+                    }
+                    else
+                    {
+                        errors.Add(new FirewallItemError(
+                            FirewallOwnershipService.LinuxChainName,
+                            "Chain contains non-ServerPicker+ rules and was preserved instead of flushed."));
+                    }
+                }
+                else if (!IsMissingChainError(postErr))
+                {
+                    errors.Add(new FirewallItemError(FirewallOwnershipService.LinuxChainName, postErr));
+                }
+
                 return new FirewallCleanupResult
                 {
-                    Succeeded = remaining.Count == 0,
-                    RemovedCount = existing.Count - remaining.Count,
-                    FailedCount = remaining.Count,
-                    RemovedRuleNames = existing.Select(r => r.RuleName).ToList(),
-                    Errors = remaining.Select(r => new FirewallItemError(r.RuleName, "Rule remained after chain flush.")).ToList()
+                    Succeeded = errors.Count == 0,
+                    RemovedCount = removedNames.Count,
+                    AlreadyAbsentCount = existing.Count == 0 && errors.Count == 0 ? 1 : 0,
+                    FailedCount = errors.Count,
+                    RemovedRuleNames = removedNames,
+                    Errors = errors
                 };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -423,18 +482,58 @@ namespace ServerPickerX.Services.SystemFirewalls
             await RunIptablesAsync(["-X", FirewallOwnershipService.LinuxChainName], cancellationToken);
         }
 
-        private async Task<List<FirewallOwnershipRule>> InspectOwnedChainRulesAsync(CancellationToken cancellationToken)
+        private Task<(int ExitCode, string StdOut, string StdErr)> InspectChainOutputAsync(CancellationToken cancellationToken)
+            => RunIptablesAsync(["-S", FirewallOwnershipService.LinuxChainName], cancellationToken);
+
+        private static bool IsMissingChainError(string stdErr)
+            => !string.IsNullOrWhiteSpace(stdErr) &&
+               (stdErr.Contains("No chain/target/match by that name", StringComparison.OrdinalIgnoreCase) ||
+                stdErr.Contains("does not exist", StringComparison.OrdinalIgnoreCase));
+
+        private async Task<FirewallInspectionResult> InspectOwnedChainWithStatusAsync(CancellationToken cancellationToken)
         {
-            (int exitCode, string stdOut, _) = await RunIptablesAsync(["-S", FirewallOwnershipService.LinuxChainName], cancellationToken);
-            if (exitCode != 0 || string.IsNullOrWhiteSpace(stdOut))
+            (int exitCode, string stdOut, string stdErr) = await InspectChainOutputAsync(cancellationToken);
+            if (exitCode != 0)
             {
-                return [];
+                if (IsMissingChainError(stdErr))
+                {
+                    (int inputCheckExit, _, string inputErr) = await RunIptablesAsync(["-L", "INPUT", "-n"], cancellationToken);
+                    if (inputCheckExit == 0)
+                    {
+                        return new FirewallInspectionResult
+                        {
+                            Succeeded = true,
+                            IsFirewallAvailable = true,
+                            Rules = []
+                        };
+                    }
+
+                    return new FirewallInspectionResult
+                    {
+                        Succeeded = false,
+                        IsFirewallAvailable = false,
+                        ErrorMessage = string.IsNullOrWhiteSpace(inputErr) ? $"iptables exited with {inputCheckExit}." : inputErr
+                    };
+                }
+
+                return new FirewallInspectionResult
+                {
+                    Succeeded = false,
+                    IsFirewallAvailable = false,
+                    ErrorMessage = string.IsNullOrWhiteSpace(stdErr) ? $"iptables exited with {exitCode}." : stdErr
+                };
+            }
+
+            if (string.IsNullOrWhiteSpace(stdOut))
+            {
+                return new FirewallInspectionResult { Succeeded = true, IsFirewallAvailable = true, Rules = [] };
             }
 
             var rules = new List<FirewallOwnershipRule>();
             foreach (string line in stdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (!line.StartsWith($"-A {FirewallOwnershipService.LinuxChainName}", StringComparison.Ordinal))
+                if (!line.StartsWith($"-A {FirewallOwnershipService.LinuxChainName}", StringComparison.Ordinal) ||
+                    !line.Contains("-j DROP", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -452,13 +551,27 @@ namespace ServerPickerX.Services.SystemFirewalls
                 }
 
                 string[] parts = comment[FirewallOwnershipService.LinuxCommentPrefix.Length..].Split(':');
-                string gameId = parts.Length > 0 ? parts[0] : string.Empty;
-                string serverKey = parts.Length > 1 ? parts[1] : string.Empty;
+                if (parts.Length < 3 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
+                {
+                    continue;
+                }
+
+                string gameId = parts[0];
+                string serverKey = parts[1];
+                if (!string.Equals(comment, _ownershipService.BuildLinuxComment(gameId, serverKey), StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
                 Match ipMatch = SourceIpRegex().Match(line);
                 IReadOnlyList<string> ips = ipMatch.Success
                     ? _ownershipService.ValidateAndNormalizeIpv4Addresses(ipMatch.Groups["src"].Value.Split(','))
                     : [];
+
+                if (ips.Count == 0)
+                {
+                    continue;
+                }
 
                 rules.Add(new FirewallOwnershipRule
                 {
@@ -474,12 +587,17 @@ namespace ServerPickerX.Services.SystemFirewalls
                 });
             }
 
-            return rules;
+            return new FirewallInspectionResult
+            {
+                Succeeded = true,
+                IsFirewallAvailable = true,
+                Rules = rules
+            };
         }
 
         private async Task<bool> RemoveRulesMatchingCommentAsync(string comment, CancellationToken cancellationToken)
         {
-            (int exitCode, string stdOut, _) = await RunIptablesAsync(["-S", FirewallOwnershipService.LinuxChainName], cancellationToken);
+            (int exitCode, string stdOut, _) = await InspectChainOutputAsync(cancellationToken);
             if (exitCode != 0 || string.IsNullOrWhiteSpace(stdOut))
             {
                 return false;
@@ -488,7 +606,13 @@ namespace ServerPickerX.Services.SystemFirewalls
             bool removedAny = false;
             foreach (string line in stdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (!line.Contains(comment, StringComparison.Ordinal))
+                if (!line.StartsWith($"-A {FirewallOwnershipService.LinuxChainName}", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                Match commentMatch = CommentRegex().Match(line);
+                if (!commentMatch.Success || !string.Equals(commentMatch.Groups["comment"].Value, comment, StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -515,6 +639,11 @@ namespace ServerPickerX.Services.SystemFirewalls
             IReadOnlyList<string> args,
             CancellationToken cancellationToken)
         {
+            if (_commandRunnerOverride != null)
+            {
+                return await _commandRunnerOverride(args, cancellationToken);
+            }
+
             using Process process = _processService.CreateProcess("sudo");
             process.StartInfo.ArgumentList.Add("iptables");
             foreach (string arg in args)

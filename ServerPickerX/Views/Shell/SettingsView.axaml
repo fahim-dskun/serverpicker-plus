@@ -549,7 +549,7 @@
 
                             <StackPanel Spacing="4">
                                 <TextBlock Text="Third-Party Dependencies &amp; Asset Notices" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="• Avalonia UI, CommunityToolkit.Mvvm, Microsoft.Extensions.DependencyInjection, Optris.Icons.Avalonia, MessageBox.Avalonia, Inter font." FontSize="11.5" Foreground="{StaticResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="• Avalonia UI, CommunityToolkit.Mvvm, Microsoft.Extensions.DependencyInjection, MessageBox.Avalonia, Inter font." FontSize="11.5" Foreground="{StaticResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
                                 <TextBlock Text="• Valve Steam Datagram Relay endpoints and country flag assets derived from Server Picker X; game icons in Assets/games are custom AI-generated, game-inspired assets without game publisher affiliation." FontSize="11.5" Foreground="{StaticResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </StackPanel>

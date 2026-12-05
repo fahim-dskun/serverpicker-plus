@@ -3,8 +3,8 @@ namespace ServerPickerX.Constants
     public static class AppMetadata
     {
         public const string AppName = "ServerPicker+";
-        public const string ReleaseBrandLabel = "V1.0";
-        public const string PublicReleaseTitle = "ServerPicker+ V1.0";
+        public const string ReleaseBrandLabel = "V1.0 Beta";
+        public const string PublicReleaseTitle = "ServerPicker+ V1.0 Beta";
         public const string ExecutableName = "ServerPickerPlus";
         public const string Maintainer = "fahim-dskun";
         public const string UpstreamAuthor = "FN-FAL113";

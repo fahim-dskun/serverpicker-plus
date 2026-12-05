@@ -136,16 +136,39 @@ namespace ServerPickerX.Services.SystemFirewalls
             });
         }
 
-        public Task<IReadOnlyList<FirewallOwnershipRule>> GetOwnedRulesAsync(
+        public Task<FirewallInspectionResult> InspectOwnedRulesAsync(
             bool includeLegacy = true,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!IsAvailable)
+            {
+                return Task.FromResult(new FirewallInspectionResult
+                {
+                    Succeeded = false,
+                    IsFirewallAvailable = false,
+                    ErrorMessage = "Simulated firewall unavailable."
+                });
+            }
+
             IReadOnlyList<FirewallOwnershipRule> result = _rules.Values
                 .Where(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus ||
                             (includeLegacy && r.Origin == FirewallRuleOrigin.LegacyServerPickerX))
                 .ToList();
-            return Task.FromResult(result);
+            return Task.FromResult(new FirewallInspectionResult
+            {
+                Succeeded = true,
+                IsFirewallAvailable = true,
+                Rules = result
+            });
+        }
+
+        public async Task<IReadOnlyList<FirewallOwnershipRule>> GetOwnedRulesAsync(
+            bool includeLegacy = true,
+            CancellationToken cancellationToken = default)
+        {
+            FirewallInspectionResult res = await InspectOwnedRulesAsync(includeLegacy, cancellationToken);
+            return res.Rules;
         }
 
         public Task<FirewallCleanupResult> RemoveAllOwnedRulesAsync(

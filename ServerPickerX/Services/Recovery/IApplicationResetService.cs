@@ -97,15 +97,16 @@ namespace ServerPickerX.Services.Recovery
 
         public async Task<ResetImpactPreview> PreviewResetImpactAsync(CancellationToken cancellationToken = default)
         {
-            IReadOnlyList<FirewallOwnershipRule> rules = await _firewallService.GetOwnedRulesAsync(includeLegacy: true, cancellationToken);
+            FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, cancellationToken);
+            IReadOnlyList<FirewallOwnershipRule> rules = inspection.Succeeded ? inspection.Rules : [];
             int logCount = Directory.Exists(_logsDirectory)
                 ? Directory.GetFiles(_logsDirectory, "*.txt").Length
                 : 0;
 
             return new ResetImpactPreview
             {
-                OwnedFirewallRuleCount = rules.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus),
-                LegacyFirewallRuleCount = rules.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX),
+                OwnedFirewallRuleCount = rules.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled),
+                LegacyFirewallRuleCount = rules.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX && r.IsEnabled),
                 CachedRevisionCount = _jsonSetting.server_revisions?.Count ?? 0,
                 RememberedPresetCount = _jsonSetting.last_selected_preset_names?.Count ?? 0,
                 CustomPresetCount = _jsonSetting.server_presets?.Count ?? 0,

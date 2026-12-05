@@ -24,6 +24,10 @@ namespace ServerPickerX.Services.SystemFirewalls
             IReadOnlyList<ServerModel> servers,
             CancellationToken cancellationToken = default);
 
+        Task<FirewallInspectionResult> InspectOwnedRulesAsync(
+            bool includeLegacy = true,
+            CancellationToken cancellationToken = default);
+
         Task<IReadOnlyList<FirewallOwnershipRule>> GetOwnedRulesAsync(
             bool includeLegacy = true,
             CancellationToken cancellationToken = default);

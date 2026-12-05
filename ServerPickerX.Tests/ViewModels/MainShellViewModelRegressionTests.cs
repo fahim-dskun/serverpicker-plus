@@ -479,5 +479,65 @@ namespace ServerPickerX.Tests.ViewModels
             Assert.Equal("No output device", vm.AudioStatusMessage);
             Assert.Contains(vm.Toasts, t => t.Title == "Audio Unavailable");
         }
+
+        [Fact]
+        public async Task FailedFirewallInspection_MarksServersUnknownInsteadOfUnblocked_AndDisabledRulesAreNotBlocked()
+        {
+            var (vm, firewall, _, _) = CreateShell();
+            await vm.InitializeAsync();
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
+
+            // Disabled owned rule must not display as Blocked
+            var ownership = new FirewallOwnershipService();
+            ServerModel firstServer = vm.AllServers[0];
+            firewall.SeedRule(new FirewallOwnershipRule
+            {
+                RuleName = ownership.BuildRuleName("cs2", firstServer.Name),
+                RuleGroup = ownership.BuildRuleGroup(),
+                Description = ownership.BuildRuleDescription("cs2", "Counter Strike 2", firstServer.Name),
+                Origin = FirewallRuleOrigin.ServerPickerPlus,
+                GameId = "cs2",
+                ServerKey = firstServer.Name,
+                RemoteAddresses = [firstServer.RelayModels[0].IPv4],
+                IsEnabled = false
+            });
+
+            await vm.RefreshServerFirewallStatesAsync();
+            Assert.Equal(ServerFirewallState.Unblocked, firstServer.FirewallState);
+            Assert.Equal(0, vm.BlockedServerCount);
+
+            // Failed firewall inspection must mark servers Unknown, never Unblocked
+            firewall.IsAvailable = false;
+            await vm.RefreshServerFirewallStatesAsync();
+            Assert.All(vm.AllServers, s => Assert.Equal(ServerFirewallState.Unknown, s.FirewallState));
+            Assert.Equal(0, vm.UnblockedServerCount);
+            Assert.Equal(vm.TotalServerCount, vm.UnknownFirewallCount);
+        }
+
+        [Fact]
+        public async Task ApplyPresetAsync_ReportsFailureWhenFirewallRejectsRule_InsteadOfClaimingSuccess()
+        {
+            var (vm, firewall, _, audio) = CreateShell();
+            await vm.InitializeAsync();
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
+
+            ServerModel target = vm.AllServers[0];
+            firewall.FailingServerKeys.Add(target.Name);
+
+            var preset = new PresetModel
+            {
+                Name = "Fail Test Preset",
+                GameMode = "Counter Strike 2",
+                IsClustered = false,
+                BlockedServerKeys = [target.Name]
+            };
+
+            vm.Toasts.Clear();
+            await vm.ApplyPresetAsync(preset);
+
+            Assert.Contains(vm.Toasts, t => t.Title == "Preset Apply Failed" && t.Severity == ToastSeverity.Error);
+            Assert.DoesNotContain(vm.Toasts, t => t.Title == "Preset Applied");
+            audio.Verify(a => a.Play(TactileSoundKind.Error), Times.Once);
+        }
     }
 }

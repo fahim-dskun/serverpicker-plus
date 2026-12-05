@@ -12,7 +12,7 @@
   <!-- Header Bar -->
   <text x="96" y="128" fill="#808080" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="2.5">SERVERPICKER+ / RELEASES</text>
   <rect x="1552" y="88" width="272" height="52" rx="14" fill="#101010" stroke="#2D2D2D" stroke-width="2" />
-  <text x="1688" y="122" text-anchor="middle" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="1.6">OFFICIAL RELEASE</text>
+  <text x="1688" y="122" text-anchor="middle" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="1.6">BETA RELEASE</text>
 
   <!-- Brand Symbol beside Title -->
   <g transform="translate(96,232) scale(0.1640625)">
@@ -28,7 +28,7 @@
   <text x="292" y="276" fill="#A3A3A3" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="34" font-weight="400">Introducing</text>
   <text x="292" y="372" fill="#FFFFFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2">ServerPicker+</text>
   <!-- Editable Release Version Element -->
-  <text id="release-version" x="96" y="486" fill="#D4D4D4" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="60" font-weight="500">V1.0</text>
+  <text id="release-version" x="96" y="486" fill="#D4D4D4" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="60" font-weight="500">V1.0 Beta (v1.0.0-beta.1)</text>
   <text x="96" y="556" fill="#8C8C8C" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="32" font-weight="400">Redesigned. Refined. Built around your servers.</text>
 
   <!-- 4 Feature Highlight Pills -->

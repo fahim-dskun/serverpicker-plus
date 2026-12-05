@@ -165,10 +165,17 @@ namespace ServerPickerX.Services.Lifecycle
 
         public async Task<IReadOnlyList<FirewallOwnershipRule>> InspectStartupActiveRulesAsync(CancellationToken cancellationToken = default)
         {
-            IReadOnlyList<FirewallOwnershipRule> active = await _firewallService.GetOwnedRulesAsync(includeLegacy: true, cancellationToken);
+            FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, cancellationToken);
+            if (!inspection.Succeeded)
+            {
+                await _logger.LogWarningAsync($"Startup firewall rule inspection failed: {inspection.ErrorMessage}");
+                return [];
+            }
+
+            IReadOnlyList<FirewallOwnershipRule> active = inspection.Rules.Where(r => r.IsEnabled).ToList();
             if (active.Count > 0)
             {
-                await _logger.LogInfoAsync($"Detected {active.Count} existing application-managed or legacy firewall rule(s) on startup.");
+                await _logger.LogInfoAsync($"Detected {active.Count} active application-managed or legacy firewall rule(s) on startup.");
             }
 
             return active;
@@ -197,7 +204,10 @@ namespace ServerPickerX.Services.Lifecycle
                     return new ShutdownResult(ShutdownDecision.MinimizeToTray);
                 }
 
-                IReadOnlyList<FirewallOwnershipRule> activeRules = await _firewallService.GetOwnedRulesAsync(includeLegacy: false, cancellationToken);
+                FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: false, cancellationToken);
+                IReadOnlyList<FirewallOwnershipRule> activeRules = inspection.Succeeded
+                    ? inspection.Rules.Where(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled).ToList()
+                    : [];
                 if (activeRules.Count == 0)
                 {
                     _isExiting = true;

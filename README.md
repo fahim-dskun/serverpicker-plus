@@ -6,7 +6,7 @@
   <br />
 
   <a href="https://github.com/fahim-dskun/serverpicker-plus/releases">
-    <strong>Download ServerPicker+ V1.0 for Windows &amp; Linux</strong>
+    <strong>Download ServerPicker+ V1.0 Beta for Windows &amp; Linux (Experimental)</strong>
   </a>
 
   <br />
@@ -106,7 +106,7 @@ Rather than letting players connect straight to a game server's private IP addre
 
 The original **Server Picker X** by `FN-FAL113` already provides the core idea: cross-platform Windows and Linux server blocking, ping/packet-loss checks, server clustering, presets, localization, and SDR support for CS2, Deadlock, Marathon, THE FINALS, and CS2 Perfect World.
 
-**ServerPicker+ V1.0** keeps that foundation intact and builds a thoroughly modernized desktop experience on top of it:
+**ServerPicker+ V1.0 Beta** (`1.0.0-beta.1`) keeps that foundation intact and builds a thoroughly modernized desktop experience on top of it:
 
 ### Completely redesigned interface
 - Pure OLED black layout designed to be easy on the eyes in dark rooms
@@ -169,18 +169,20 @@ Built for peace of mind:
 ### Windows (10 / 11, 64-bit)
 
 1. Open the **[ServerPicker+ Releases](https://github.com/fahim-dskun/serverpicker-plus/releases)** page.
-2. Download **`ServerPickerPlus-v1.0.0-win-x64.zip`**. *(Optional: verify its checksum against `SHA256SUMS.txt`.)*
+2. Download **`ServerPickerPlus-v1.0.0-beta.1-win-x64.zip`**. *(Optional: verify its checksum against `SHA256SUMS.txt`.)*
 3. Right-click the ZIP file → **Extract All...** and extract the **entire folder** somewhere permanent (for example, `Documents\ServerPickerPlus\`).
    > Keep **`ServerPickerPlus.exe`**, the accompanying **`.dll` files** (`av_libglesv2.dll`, `libHarfBuzzSharp.dll`, `libSkiaSharp.dll`), and **`ServerDefinitions.json`** together in the same folder—moving the `.exe` out by itself will prevent the app from opening.
 4. Double-click **`ServerPickerPlus.exe`**.
 5. Approve the Windows **User Account Control (UAC)** prompt. ServerPicker+ needs administrator permission solely so it can add and remove its own Windows Firewall rules.
-   > **SmartScreen notice:** Because ServerPicker+ V1.0 is an independent open-source project without a paid code-signing certificate, Windows SmartScreen may show an *"Unknown publisher"* prompt on first run. Only proceed after verifying you downloaded directly from the official `fahim-dskun/serverpicker-plus` Releases page and checked `SHA256SUMS.txt`.
+   > **SmartScreen notice:** Because ServerPicker+ V1.0 Beta is an independent open-source project without a paid code-signing certificate, Windows SmartScreen may show an *"Unknown publisher"* prompt on first run. Only proceed after verifying you downloaded directly from the official `fahim-dskun/serverpicker-plus` Releases page and checked `SHA256SUMS.txt`.
 
-### Linux (64-bit, `iptables`)
+### Linux (64-bit, `iptables` — Experimental)
+
+> **A note for Linux users:** Linux support is still experimental. The Linux version has been built successfully, but I primarily use Windows and haven't been able to thoroughly test it across different Linux distributions and desktop environments. If you're a Linux user or developer, feedback, bug reports, and contributions are welcome. If you encounter an issue, feel free to open a GitHub issue or submit a pull request, and I'll look into it.
 
 1. Open the **[ServerPicker+ Releases](https://github.com/fahim-dskun/serverpicker-plus/releases)** page.
-2. Download **`ServerPickerPlus-v1.0.0-linux-x64.tar.gz`**.
-3. Extract the archive into a folder (`tar -xzf ServerPickerPlus-v1.0.0-linux-x64.tar.gz`) keeping **`ServerPickerPlus`**, **`libHarfBuzzSharp.so`**, **`libSkiaSharp.so`**, **`ServerDefinitions.json`**, and **`RunServerPickerPlus.sh`** together.
+2. Download **`ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz`**.
+3. Extract the archive into a folder (`tar -xzf ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz`) keeping **`ServerPickerPlus`**, **`libHarfBuzzSharp.so`**, **`libSkiaSharp.so`**, **`ServerDefinitions.json`**, and **`RunServerPickerPlus.sh`** together.
 4. Make the launcher script executable if needed and run it:
    ```bash
    chmod +x RunServerPickerPlus.sh
@@ -245,13 +247,13 @@ No. ServerPicker+ is an independent community open-source tool and has no affili
 Because the portable `.exe` is currently unsigned (open-source community builds don't include an expensive commercial EV code-signing certificate). Always download directly from this repository's official Releases page and verify `SHA256SUMS.txt` before running.
 
 ### Is Linux supported?
-Yes, 64-bit Linux desktops with standard `iptables` (`sudo`) are supported via `ServerPickerPlus-v1.0.0-linux-x64.tar.gz` and `./RunServerPickerPlus.sh`. Minimal distros without `iptables` compatibility or desktop tray daemons may have limited tray/audio behavior as noted above.
+Linux support is currently experimental via `ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz` and `./RunServerPickerPlus.sh` for 64-bit desktops using standard `iptables` (`sudo`). I primarily develop and test on Windows, so distribution-specific tray, audio, and `iptables` edge cases haven't been thoroughly tested across Linux desktop environments—feedback and PRs from Linux users are very welcome.
 
 ### How do I report a problem?
 Open an issue on the [GitHub Issues page](https://github.com/fahim-dskun/serverpicker-plus/issues) and include:
-- Your OS (e.g., Windows 11, Ubuntu 24.04) and ServerPicker+ version (`1.0.0`)
+- Your OS (e.g., Windows 11, Ubuntu 24.04) and ServerPicker+ version (`1.0.0-beta.1`)
 - What you expected vs. what happened
-- Non-sensitive log entries from **Settings → About → Open Log Directory** (`server_picker_plus_log.txt`, omitting any personal info)
+- Non-sensitive log entries from **Settings → About → Open Log Directory** (`logs\server_picker_plus_log.txt`, omitting any personal info)
 
 ---
 
@@ -279,7 +281,7 @@ Open an issue on the [GitHub Issues page](https://github.com/fahim-dskun/serverp
 - **Firewall Ownership**: Explicit `ServerPickerPlus` rule naming, grouping, and `SP+|v1|` metadata on Windows; isolated `SERVERPICKER_PLUS` `iptables` chain on Linux. System-wide resets (`netsh advfirewall reset` / `iptables -F`) are never executed.
 - **Audio Pipeline**: In-memory 16-bit PCM synthesis played through Windows `winmm.dll` (`waveOut`) with event synchronization, or `pw-play`/`paplay`/`aplay` on Linux.
 - **User Data Paths**: `%AppData%\ServerPickerPlus\` (Windows) or `~/.config/ServerPickerPlus/` (Linux) for `settings.json`, logs (`server_picker_plus_log.txt`), and backups.
-- **Automated Test Scope**: `ServerPickerX.Tests` exercises mocked firewall, settings, ping, diagnostics, lifecycle, audio, and versioning layers. See [`docs/MANUAL_INTEGRATION_CHECKLIST.md`](docs/MANUAL_INTEGRATION_CHECKLIST.md) for elevated VM verification steps.
+- **Automated Test Scope**: `ServerPickerX.Tests` exercises mocked firewall, settings, ping, diagnostics, lifecycle, audio, and versioning layers. See [`docs/TESTING.md`](docs/TESTING.md) for current verification status and critical safety checks.
 
 </details>
 

@@ -272,7 +272,9 @@ namespace ServerPickerX.Views
                 // Safe fallback to dark taskbar icon
             }
 
-            return new Uri("avares://ServerPickerPlus/Assets/branding/tray-dark.ico");
+            return OperatingSystem.IsWindows()
+                ? new Uri("avares://ServerPickerPlus/Assets/branding/tray-dark.ico")
+                : new Uri("avares://ServerPickerPlus/Assets/branding/tray-dark.png");
         }
     }
 }

@@ -1,7 +1,4 @@
 using Avalonia;
-using Optris.Icons.Avalonia;
-using Optris.Icons.Avalonia.FontAwesome;
-using Optris.Icons.Avalonia.MaterialDesign;
 using ServerPickerX.Constants;
 using ServerPickerX.Helpers;
 using ServerPickerX.Settings;
@@ -19,10 +16,6 @@ namespace ServerPickerX
 
         public static AppBuilder BuildAvaloniaApp()
         {
-            IconProvider.Current
-                .Register<FontAwesomeIconProvider>()
-                .Register<MaterialDesignIconProvider>();
-
             object platformOptions = OperatingSystem.IsWindows()
                 ? new Win32PlatformOptions
                 {

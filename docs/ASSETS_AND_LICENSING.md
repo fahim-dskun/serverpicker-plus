@@ -42,9 +42,8 @@ Repository, social, and release graphics under `docs/branding/` (`README-banner.
 
 ## Third-Party Software Dependencies
 
-- **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`, `Avalonia.Controls.DataGrid`) — MIT License
+- **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`) — MIT License
 - **CommunityToolkit.Mvvm** — MIT License
 - **Microsoft.Extensions.DependencyInjection** — MIT License
 - **MessageBox.Avalonia** — MIT License
-- **Optris.Icons.Avalonia** (`FontAwesome`, `MaterialDesign`) — MIT License
 - **xUnit / Moq** (test suite only) — Apache-2.0 / BSD-3-Clause

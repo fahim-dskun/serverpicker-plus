@@ -55,6 +55,8 @@ namespace ServerPickerX.Services.SystemFirewalls
 
         public void AddOrReplaceOutboundBlockRule(WindowsFirewallRuleEntry entry)
         {
+            ValidateRuleEntry(entry);
+
             INetFwPolicy2 policy = CreatePolicy();
             INetFwRules rules = policy.Rules;
 
@@ -72,6 +74,33 @@ namespace ServerPickerX.Services.SystemFirewalls
             rule.Profiles = ProfilesAll;
 
             rules.Add(rule);
+        }
+
+        internal static void ValidateRuleEntry(WindowsFirewallRuleEntry entry)
+        {
+            ArgumentNullException.ThrowIfNull(entry);
+
+            if (string.IsNullOrWhiteSpace(entry.Name) ||
+                string.Equals(entry.Name.Trim(), "All", StringComparison.OrdinalIgnoreCase) ||
+                entry.Name.Contains('|'))
+            {
+                throw new ArgumentException("Windows Firewall rule Name must not be empty, 'All', or contain '|'.", nameof(entry));
+            }
+
+            if (entry.Grouping.Contains('|'))
+            {
+                throw new ArgumentException("Windows Firewall rule Grouping must not contain '|'.", nameof(entry));
+            }
+
+            if (entry.Description.Contains('|'))
+            {
+                throw new ArgumentException("Windows Firewall rule Description must not contain '|' (prohibited by INetFwRule::put_Description).", nameof(entry));
+            }
+
+            if (string.IsNullOrWhiteSpace(entry.RemoteAddresses))
+            {
+                throw new ArgumentException("Windows Firewall rule RemoteAddresses must not be empty.", nameof(entry));
+            }
         }
 
         public bool RemoveRuleByName(string ruleName)

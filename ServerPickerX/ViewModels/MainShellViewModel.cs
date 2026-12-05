@@ -580,9 +580,14 @@ namespace ServerPickerX.ViewModels
 
         private async Task RefreshGlobalOwnershipCountsAsync(CancellationToken ct = default)
         {
-            IReadOnlyList<FirewallOwnershipRule> rules = await _firewallService.GetOwnedRulesAsync(includeLegacy: true, ct);
-            TotalOwnedRulesAcrossAllGames = rules.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus);
-            LegacyRulesAcrossSystem = rules.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX);
+            FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, ct);
+            if (!inspection.Succeeded)
+            {
+                return;
+            }
+
+            TotalOwnedRulesAcrossAllGames = inspection.Rules.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled);
+            LegacyRulesAcrossSystem = inspection.Rules.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX && r.IsEnabled);
         }
 
         private async Task ApplyPreviewScreenAsync(string screen)
@@ -1013,12 +1018,33 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
-            IReadOnlyList<FirewallOwnershipRule> owned = await _firewallService.GetOwnedRulesAsync(includeLegacy: true, ct);
-            TotalOwnedRulesAcrossAllGames = owned.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus);
-            LegacyRulesAcrossSystem = owned.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX);
+            FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, ct);
+            if (!inspection.Succeeded)
+            {
+                // Failed firewall inspection must never report servers as Unblocked; mark Unknown instead
+                foreach (ServerModel server in AllServers)
+                {
+                    server.HasOverlappingRelays = false;
+                    server.OverlappingGamesSummary = string.Empty;
+                    server.FirewallState = ServerFirewallState.Unknown;
+                }
+
+                UpdateCounts();
+                string detail = string.IsNullOrWhiteSpace(inspection.ErrorMessage)
+                    ? "Could not inspect system firewall state. Elevation or firewall service access may be unavailable."
+                    : $"Could not inspect system firewall state: {inspection.ErrorMessage}";
+                await _logger.LogWarningAsync(detail);
+                RecordActivity("Firewall", detail, ToastSeverity.Warning);
+                return;
+            }
+
+            IReadOnlyList<FirewallOwnershipRule> owned = inspection.Rules;
+            TotalOwnedRulesAcrossAllGames = owned.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled);
+            LegacyRulesAcrossSystem = owned.Count(r => r.Origin == FirewallRuleOrigin.LegacyServerPickerX && r.IsEnabled);
 
             var activeKeysForGame = owned
                 .Where(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus &&
+                            r.IsEnabled &&
                             r.GameId.Equals(SelectedGame.Id, StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.ServerKey)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -1026,6 +1052,7 @@ namespace ServerPickerX.ViewModels
             var blockedIpsAcrossOtherGames = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (FirewallOwnershipRule rule in owned.Where(r =>
                          r.Origin == FirewallRuleOrigin.ServerPickerPlus &&
+                         r.IsEnabled &&
                          !r.GameId.Equals(SelectedGame.Id, StringComparison.OrdinalIgnoreCase)))
             {
                 foreach (string ip in rule.RemoteAddresses)
@@ -1432,14 +1459,19 @@ namespace ServerPickerX.ViewModels
                 if (result.Succeeded)
                 {
                     _audioService.Play(TactileSoundKind.Confirm);
-                    RecordActivity("Firewall", $"Blocked {result.SucceededCount} server(s) for {SelectedGame.DisplayName}.", ToastSeverity.Success);
-                    AddToast("Servers Blocked", $"Blocked {result.SucceededCount} server(s) for {SelectedGame.DisplayName}.", ToastSeverity.Success);
+                    string msg = $"Blocked {result.SucceededCount} of {targets.Count} server(s) for {SelectedGame.DisplayName}. Firewall state verified.";
+                    RecordActivity("Firewall", msg, ToastSeverity.Success);
+                    AddToast("Servers Blocked", msg, ToastSeverity.Success);
                 }
                 else
                 {
                     _audioService.Play(TactileSoundKind.Error);
-                    RecordActivity("Firewall", result.ErrorMessage, ToastSeverity.Error);
-                    AddToast("Block Failed", result.ErrorMessage, ToastSeverity.Error);
+                    string title = result.SucceededCount > 0 ? "Block Partially Failed" : "Block Failed";
+                    string errText = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                        ? $"Block servers failed for {SelectedGame.DisplayName}. Check log: {AppPaths.GetLogFilePath()}"
+                        : result.ErrorMessage;
+                    RecordActivity("Firewall", errText, ToastSeverity.Error);
+                    AddToast(title, errText, ToastSeverity.Error);
                 }
             }
             finally
@@ -1476,14 +1508,19 @@ namespace ServerPickerX.ViewModels
                 if (result.Succeeded)
                 {
                     _audioService.Play(TactileSoundKind.Confirm);
-                    RecordActivity("Firewall", $"Unblocked {result.SucceededCount} server(s) for {SelectedGame.DisplayName}.", ToastSeverity.Success);
-                    AddToast("Servers Unblocked", $"Unblocked {result.SucceededCount} server(s).", ToastSeverity.Success);
+                    string msg = $"Unblocked {result.SucceededCount} of {selected.Count} server(s) for {SelectedGame.DisplayName}. Firewall state verified.";
+                    RecordActivity("Firewall", msg, ToastSeverity.Success);
+                    AddToast("Servers Unblocked", msg, ToastSeverity.Success);
                 }
                 else
                 {
                     _audioService.Play(TactileSoundKind.Error);
-                    RecordActivity("Firewall", result.ErrorMessage, ToastSeverity.Error);
-                    AddToast("Unblock Failed", result.ErrorMessage, ToastSeverity.Error);
+                    string title = result.SucceededCount > 0 ? "Unblock Partially Failed" : "Unblock Failed";
+                    string errText = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                        ? $"Unblock servers failed for {SelectedGame.DisplayName}. Check log: {AppPaths.GetLogFilePath()}"
+                        : result.ErrorMessage;
+                    RecordActivity("Firewall", errText, ToastSeverity.Error);
+                    AddToast(title, errText, ToastSeverity.Error);
                 }
             }
             finally
@@ -1508,21 +1545,25 @@ namespace ServerPickerX.ViewModels
                     SelectedGame.GameMode,
                     AllServers.ToList());
 
-                ActivePresetName = "None";
-                await _settings.ClearLastSelectedPresetNameByGameModeAsync();
                 await RefreshServerFirewallStatesAsync();
 
                 if (result.Succeeded)
                 {
+                    ActivePresetName = "None";
+                    await _settings.ClearLastSelectedPresetNameByGameModeAsync();
                     _audioService.Play(TactileSoundKind.Confirm);
-                    RecordActivity("Firewall", $"Unblocked all servers for {SelectedGame.DisplayName}.", ToastSeverity.Success);
+                    string msg = $"Unblocked all {result.SucceededCount} server(s) for {SelectedGame.DisplayName}.";
+                    RecordActivity("Firewall", msg, ToastSeverity.Success);
                     AddToast("All Servers Unblocked", $"Removed ServerPicker+ blocks for {SelectedGame.DisplayName}.", ToastSeverity.Success);
                 }
                 else
                 {
                     _audioService.Play(TactileSoundKind.Error);
-                    RecordActivity("Firewall", result.ErrorMessage, ToastSeverity.Error);
-                    AddToast("Unblock Failed", result.ErrorMessage, ToastSeverity.Error);
+                    string errText = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                        ? $"Failed to clear all firewall rules for {SelectedGame.DisplayName}. Check log: {AppPaths.GetLogFilePath()}"
+                        : result.ErrorMessage;
+                    RecordActivity("Firewall", errText, ToastSeverity.Error);
+                    AddToast("Unblock All Failed", errText, ToastSeverity.Error);
                 }
             }
             finally
@@ -1812,21 +1853,43 @@ namespace ServerPickerX.ViewModels
                     PopulateServerListFromActiveService();
                 }
 
-                await _firewallService.UnblockServersAsync(SelectedGame.Id, SelectedGame.GameMode, AllServers.ToList());
+                FirewallOperationResult unblockResult = await _firewallService.UnblockServersAsync(
+                    SelectedGame.Id,
+                    SelectedGame.GameMode,
+                    AllServers.ToList());
 
                 var blockedKeys = (preset.BlockedServerKeys ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 List<ServerModel> toBlock = AllServers.Where(s => blockedKeys.Contains(GetServerKey(s))).ToList();
-                if (toBlock.Count > 0)
-                {
-                    await _firewallService.BlockServersAsync(SelectedGame.Id, SelectedGame.GameMode, toBlock);
-                }
+                FirewallOperationResult? blockResult = toBlock.Count > 0
+                    ? await _firewallService.BlockServersAsync(SelectedGame.Id, SelectedGame.GameMode, toBlock)
+                    : null;
 
-                ActivePresetName = preset.Name;
-                await _settings.SetLastSelectedPresetNameByGameModeAsync(preset.Name);
                 await RefreshServerFirewallStatesAsync();
-                _audioService.Play(TactileSoundKind.Confirm);
-                RecordActivity("Preset", $"Applied '{preset.Name}' ({toBlock.Count} server(s) blocked).", ToastSeverity.Success);
-                AddToast("Preset Applied", $"Applied '{preset.Name}' ({toBlock.Count} blocked).", ToastSeverity.Success);
+
+                bool unblockOk = unblockResult.Succeeded;
+                bool blockOk = blockResult?.Succeeded ?? true;
+                if (unblockOk && blockOk)
+                {
+                    ActivePresetName = preset.Name;
+                    await _settings.SetLastSelectedPresetNameByGameModeAsync(preset.Name);
+                    _audioService.Play(TactileSoundKind.Confirm);
+                    string msg = $"Applied '{preset.Name}' ({toBlock.Count} server(s) blocked).";
+                    RecordActivity("Preset", msg, ToastSeverity.Success);
+                    AddToast("Preset Applied", $"Applied '{preset.Name}' ({toBlock.Count} blocked).", ToastSeverity.Success);
+                }
+                else
+                {
+                    _audioService.Play(TactileSoundKind.Error);
+                    string errDetail = !unblockOk
+                        ? unblockResult.ErrorMessage
+                        : (blockResult?.ErrorMessage ?? $"Applying preset '{preset.Name}' failed.");
+                    if (string.IsNullOrWhiteSpace(errDetail))
+                    {
+                        errDetail = $"Preset '{preset.Name}' failed to apply. Log: {AppPaths.GetLogFilePath()}";
+                    }
+                    RecordActivity("Preset", errDetail, ToastSeverity.Error);
+                    AddToast("Preset Apply Failed", errDetail, ToastSeverity.Error);
+                }
             }
             finally
             {

@@ -4,17 +4,23 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
-## [1.0.0] - 2026-12-05 (`ServerPicker+ V1.0`)
+## [1.0.0-beta.1] - 2026-12-05 (`ServerPicker+ V1.0 Beta`)
+
+### Fixed
+- **Windows Firewall COM Metadata Compatibility**: Fixed the production `"1 of 1 server rule failed to apply."` error (`Value does not fall within the expected range.` in `WindowsFirewallPolicyAdapter` / `INetFwRule::put_Description`) by migrating structured rule metadata from prohibited `|` pipe delimiters (`SP+|v1|...`) to compliant `;` semicolon delimiters (`SP+;v1;...`) with safe `%`/`=`/`;`/`|` escaping and pre-COM argument validation.
+- **Fail-Closed Firewall Ownership & Cleanup**: Required strict agreement across `RuleName` prefix/hash, `Grouping`, valid `Description` metadata, `Outbound/Block` direction, and valid IPv4 addresses before treating any Windows Firewall rule as ServerPicker+-owned; prevented overwriting/deleting disabled, colliding, ambiguous legacy, or third-party rules.
+- **Accurate Firewall State & Error Reporting**: Added explicit `InspectOwnedRulesAsync` status reporting so failed firewall inspections set server state to `Unknown` rather than falsely showing `Unblocked`, excluded disabled rules from active block counts, fixed `ApplyPresetAsync` to inspect and surface firewall errors, added post-write verification, and included failed operation, server key, partial progress, verification state, and log path (`%APPDATA%\ServerPickerPlus\logs\server_picker_plus_log.txt`) in error diagnostics.
+- **Linux `iptables` Safety**: Removed heuristic direct `iptables -D INPUT -s ...` rule removal by IP alone during ordinary unblocking, tightened exact `spplus:v1:` comment matching, and prevented flushing `SERVERPICKER_PLUS` if non-owned rules are present.
+
+### Changed
+- Migrated first public release branding and version metadata to **ServerPicker+ V1.0 Beta** (`1.0.0-beta.1`, prerelease tag `v1.0.0-beta.1`, `AssemblyVersion`/`FileVersion` `1.0.0.0`) while keeping SemVer comparison compatible with future betas and stable `1.0.0`.
+- Removed unused packages (`Avalonia.Controls.DataGrid`, `Optris.Icons.Avalonia.FontAwesome`, `Optris.Icons.Avalonia.MaterialDesign`), scoped `AvaloniaUI.DiagnosticsSupport` to Debug builds, removed unused `MainWindowViewModel` DI root registration, excluded non-runtime SVG/Linux packaging assets from `!AvaloniaResources`, enabled `EnableCompressionInSingleFile`, and downsampled game PNGs cleanly from `512×512` to `256×256`.
+- Consolidated verification documentation into [`docs/TESTING.md`](docs/TESTING.md) and updated release notes for public beta distribution ([`docs/RELEASE_NOTES_V1.0_BETA.md`](docs/RELEASE_NOTES_V1.0_BETA.md)).
 
 ### Added
 - **Reliable Real Tactile Audio System (`winmm` `waveOut` + Linux CLI Backends)**: Replaced `PlaySound(..., SND_MEMORY | SND_ASYNC)` buffer lifetime issues with a persistent, event-driven `WindowsWaveOutAudioBackend` (`winmm.dll`) and multi-player `LinuxAudioBackend` (`pw-play` / `paplay` / `aplay`), paired with explicit device availability reporting.
 - **Cohesive 7-Cue Tactile Sound Design**: Distinct short synthesized PCM cues (`ButtonClick`, `SelectionTick`, `GameSelect`, `Navigation`, `Toggle`, `Confirm`, `Error`) with silent lead-in/tail framing, raised 30% default gain, immediate mute cancellation (`Stop()`), `Restore Defaults (30%)` action, and real audio enabled in interactive `ServerPickerPlus.Preview`.
-- **Official V1.0 Branding & Version Metadata**: Updated assembly/product versions (`1.0.0` / `1.0.0.0`), `V1.0` release banner (`docs/branding/release-banner.png`), portable archives (`ServerPickerPlus-v1.0.0-win-x64.zip` / `ServerPickerPlus-v1.0.0-linux-x64.tar.gz`), and `SHA256SUMS.txt`.
-
-### Changed
-- Strengthened `VersionService` to evaluate all non-draft releases using SemVer 2.0 ordering and skip older prereleases when running stable `1.0.0`.
-- Wired Settings toggles, Game Cards (`GameSelect`), Section/Category navigation (`Navigation`), Cluster/Density toggles (`Toggle`), and Preset Editor checkboxes (`Toggle`) consistently without duplicate triggers or startup chimes.
-- Fixed `AudioFeedbackService.PlayPreviewAsync()` so muted state or 0% volume produces zero audio and clear feedback instead of overriding user settings.
+- **Expanded Regression Suite (`76` unit tests)**: Enforced Windows COM constraints in `FakeWindowsFirewallPolicyAdapter` and added regression tests for strict ownership, disabled/colliding/ambiguous rules, failed inspections, partial failures, preset error handling, and Linux safety.
 
 ## [0.1.0-alpha.1] - 2026-12-05 (Internal Pre-Release Milestone)
 

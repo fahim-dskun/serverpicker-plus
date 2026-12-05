@@ -17,16 +17,19 @@ namespace ServerPickerX.Services.SystemFirewalls
         public const string LegacyRulePrefix = "server_picker_x_";
         public const string LinuxChainName = "SERVERPICKER_PLUS";
         public const string LinuxCommentPrefix = "spplus:v1:";
-        private const string DescriptionPrefix = "SP+|v1|";
+        // Semicolon delimiter complies with Windows INetFwRule::put_Description (which prohibits '|')
+        public const string DescriptionPrefix = "SP+;v1;";
 
         [GeneratedRegex(@"[^A-Za-z0-9_\-]", RegexOptions.Compiled)]
         private static partial Regex NonSafeRuleCharsRegex();
 
         public string BuildRuleName(string gameId, string serverKey)
         {
-            string normalizedGame = SanitizeSegment(string.IsNullOrWhiteSpace(gameId) ? "unknown" : gameId, 24);
-            string normalizedKey = SanitizeSegment(string.IsNullOrWhiteSpace(serverKey) ? "server" : serverKey, 40);
-            string shortHash = ComputeShortHash($"{gameId.Trim().ToLowerInvariant()}|{serverKey.Trim().ToLowerInvariant()}");
+            string safeGame = gameId ?? string.Empty;
+            string safeKey = serverKey ?? string.Empty;
+            string normalizedGame = SanitizeSegment(string.IsNullOrWhiteSpace(safeGame) ? "unknown" : safeGame, 24);
+            string normalizedKey = SanitizeSegment(string.IsNullOrWhiteSpace(safeKey) ? "server" : safeKey, 40);
+            string shortHash = ComputeShortHash($"{safeGame.Trim().ToLowerInvariant()}|{safeKey.Trim().ToLowerInvariant()}");
 
             return $"{RuleNamePrefix}{normalizedGame}_{normalizedKey}_{shortHash}";
         }
@@ -39,14 +42,16 @@ namespace ServerPickerX.Services.SystemFirewalls
             string safeMode = EscapeField(gameMode);
             string safeKey = EscapeField(serverKey);
 
-            return $"{DescriptionPrefix}game={safeGameId}|key={safeKey}|mode={safeMode}";
+            return $"{DescriptionPrefix}game={safeGameId};key={safeKey};mode={safeMode}";
         }
 
         public string BuildLinuxComment(string gameId, string serverKey)
         {
-            string normalizedGame = SanitizeSegment(string.IsNullOrWhiteSpace(gameId) ? "unknown" : gameId, 24);
-            string normalizedKey = SanitizeSegment(string.IsNullOrWhiteSpace(serverKey) ? "server" : serverKey, 48);
-            string shortHash = ComputeShortHash($"{gameId.Trim().ToLowerInvariant()}|{serverKey.Trim().ToLowerInvariant()}");
+            string safeGame = gameId ?? string.Empty;
+            string safeKey = serverKey ?? string.Empty;
+            string normalizedGame = SanitizeSegment(string.IsNullOrWhiteSpace(safeGame) ? "unknown" : safeGame, 24);
+            string normalizedKey = SanitizeSegment(string.IsNullOrWhiteSpace(safeKey) ? "server" : safeKey, 48);
+            string shortHash = ComputeShortHash($"{safeGame.Trim().ToLowerInvariant()}|{safeKey.Trim().ToLowerInvariant()}");
 
             return $"{LinuxCommentPrefix}{normalizedGame}:{normalizedKey}:{shortHash}";
         }
@@ -61,17 +66,25 @@ namespace ServerPickerX.Services.SystemFirewalls
             out FirewallOwnershipRule? parsedRule)
         {
             parsedRule = null;
-            if (string.IsNullOrWhiteSpace(ruleName))
+            if (string.IsNullOrWhiteSpace(ruleName) || !isOutboundBlock)
             {
                 return false;
             }
 
+            IReadOnlyList<string> validatedIps = ValidateAndNormalizeIpv4Addresses(remoteAddresses);
+            if (validatedIps.Count == 0)
+            {
+                return false;
+            }
+
+            // Require ALL three independent ownership signals to agree (fail closed against partial/conflicting matches)
             bool hasOwnedPrefix = ruleName.StartsWith(RuleNamePrefix, StringComparison.Ordinal);
             bool hasOwnedGroup = string.Equals(ruleGroup, RuleGroupName, StringComparison.Ordinal);
             bool hasOwnedDesc = !string.IsNullOrWhiteSpace(description) &&
-                                description.StartsWith(DescriptionPrefix, StringComparison.Ordinal);
+                                description.StartsWith(DescriptionPrefix, StringComparison.Ordinal) &&
+                                !description.Contains('|');
 
-            if (!hasOwnedPrefix && !hasOwnedGroup && !hasOwnedDesc)
+            if (!hasOwnedPrefix || !hasOwnedGroup || !hasOwnedDesc)
             {
                 return false;
             }
@@ -81,14 +94,16 @@ namespace ServerPickerX.Services.SystemFirewalls
             meta.TryGetValue("key", out string? serverKey);
             meta.TryGetValue("mode", out string? gameMode);
 
-            if (string.IsNullOrWhiteSpace(gameId) && hasOwnedPrefix)
+            if (string.IsNullOrWhiteSpace(gameId) || string.IsNullOrWhiteSpace(serverKey))
             {
-                string remainder = ruleName[RuleNamePrefix.Length..];
-                int sep = remainder.IndexOf('_');
-                if (sep > 0)
-                {
-                    gameId = remainder[..sep];
-                }
+                return false;
+            }
+
+            // Verify deterministic hash binding between Name and Description metadata
+            string expectedRuleName = BuildRuleName(gameId, serverKey);
+            if (!string.Equals(ruleName, expectedRuleName, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
             }
 
             parsedRule = new FirewallOwnershipRule
@@ -97,12 +112,12 @@ namespace ServerPickerX.Services.SystemFirewalls
                 RuleGroup = ruleGroup ?? string.Empty,
                 Description = description ?? string.Empty,
                 Origin = FirewallRuleOrigin.ServerPickerPlus,
-                GameId = gameId ?? string.Empty,
+                GameId = gameId,
                 GameMode = gameMode ?? string.Empty,
-                ServerKey = serverKey ?? string.Empty,
-                RemoteAddresses = ValidateAndNormalizeIpv4Addresses(remoteAddresses),
+                ServerKey = serverKey,
+                RemoteAddresses = validatedIps,
                 IsEnabled = isEnabled,
-                PlatformIdentifier = isOutboundBlock ? "Outbound/Block" : "Other"
+                PlatformIdentifier = "Outbound/Block"
             };
 
             return true;
@@ -110,8 +125,10 @@ namespace ServerPickerX.Services.SystemFirewalls
 
         public bool IsKnownLegacyRule(
             string ruleName,
+            string? ruleGroup,
             string? description,
             IReadOnlyList<string> remoteAddresses,
+            bool isEnabled,
             bool isOutboundBlock,
             out FirewallOwnershipRule? parsedRule)
         {
@@ -122,8 +139,9 @@ namespace ServerPickerX.Services.SystemFirewalls
                 return false;
             }
 
+            // Upstream Server Picker X created enabled Outbound/Block rules with empty Group
             IReadOnlyList<string> validatedIps = ValidateAndNormalizeIpv4Addresses(remoteAddresses);
-            if (!isOutboundBlock || validatedIps.Count == 0)
+            if (!isEnabled || !isOutboundBlock || validatedIps.Count == 0 || !string.IsNullOrWhiteSpace(ruleGroup))
             {
                 return false;
             }
@@ -132,19 +150,20 @@ namespace ServerPickerX.Services.SystemFirewalls
             string expectedSuffix = (description ?? string.Empty).Replace(" ", string.Empty);
             string actualSuffix = ruleName[LegacyRulePrefix.Length..];
             bool exactLegacyMatch = !string.IsNullOrWhiteSpace(expectedSuffix) &&
+                                    !string.IsNullOrWhiteSpace(actualSuffix) &&
                                     string.Equals(expectedSuffix, actualSuffix, StringComparison.OrdinalIgnoreCase);
 
             parsedRule = new FirewallOwnershipRule
             {
                 RuleName = ruleName,
-                RuleGroup = string.Empty,
+                RuleGroup = ruleGroup ?? string.Empty,
                 Description = description ?? string.Empty,
                 Origin = FirewallRuleOrigin.LegacyServerPickerX,
                 GameId = string.Empty,
                 GameMode = string.Empty,
                 ServerKey = !string.IsNullOrWhiteSpace(description) ? description : actualSuffix,
                 RemoteAddresses = validatedIps,
-                IsEnabled = true,
+                IsEnabled = isEnabled,
                 PlatformIdentifier = exactLegacyMatch ? "LegacyVerified" : "LegacyAmbiguous"
             };
 
@@ -209,7 +228,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
 
             string payload = description[DescriptionPrefix.Length..];
-            foreach (string segment in payload.Split('|', StringSplitOptions.RemoveEmptyEntries))
+            foreach (string segment in payload.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 int eq = segment.IndexOf('=');
                 if (eq <= 0)
@@ -245,14 +264,20 @@ namespace ServerPickerX.Services.SystemFirewalls
 
         private static string EscapeField(string value)
         {
-            return (value ?? string.Empty).Replace("|", "%7C", StringComparison.Ordinal)
-                                          .Replace("=", "%3D", StringComparison.Ordinal);
+            return (value ?? string.Empty)
+                .Replace("%", "%25", StringComparison.Ordinal)
+                .Replace(";", "%3B", StringComparison.Ordinal)
+                .Replace("=", "%3D", StringComparison.Ordinal)
+                .Replace("|", "%7C", StringComparison.Ordinal);
         }
 
         private static string UnescapeField(string value)
         {
-            return value.Replace("%3D", "=", StringComparison.Ordinal)
-                        .Replace("%7C", "|", StringComparison.Ordinal);
+            return value
+                .Replace("%7C", "|", StringComparison.Ordinal)
+                .Replace("%3D", "=", StringComparison.Ordinal)
+                .Replace("%3B", ";", StringComparison.Ordinal)
+                .Replace("%25", "%", StringComparison.Ordinal);
         }
     }
 }

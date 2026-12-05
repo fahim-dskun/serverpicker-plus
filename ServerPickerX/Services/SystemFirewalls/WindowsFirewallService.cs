@@ -1,4 +1,5 @@
 using MsBox.Avalonia.Enums;
+using ServerPickerX.Helpers;
 using ServerPickerX.Models;
 using ServerPickerX.Services.Localizations;
 using ServerPickerX.Services.Loggers;
@@ -68,21 +69,28 @@ namespace ServerPickerX.Services.SystemFirewalls
             {
                 if (servers.Count == 0)
                 {
-                    return new FirewallOperationResult { Succeeded = true, AttemptedCount = 0, SucceededCount = 0 };
+                    return new FirewallOperationResult { Succeeded = true, AttemptedCount = 0, SucceededCount = 0, StateVerified = true };
                 }
 
                 if (!_policyAdapter.IsFirewallAvailable())
                 {
+                    string msg = $"Block servers failed: Windows Firewall COM interface is unavailable (elevation or firewall service may be disabled). See log: {AppPaths.GetLogFilePath()}";
+                    await _loggerService.LogErrorAsync("Block servers aborted", msg);
                     return new FirewallOperationResult
                     {
                         Succeeded = false,
                         AttemptedCount = servers.Count,
-                        ErrorMessage = "Windows Firewall COM interface is unavailable."
+                        StateVerified = false,
+                        ErrorMessage = msg
                     };
                 }
 
+                Dictionary<string, WindowsFirewallRuleEntry> existingByName = _policyAdapter.GetAllRules()
+                    .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
                 var failedItems = new List<FirewallItemError>();
-                int succeededCount = 0;
+                var attemptedRuleNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
                 foreach (ServerModel server in servers)
                 {
@@ -99,6 +107,36 @@ namespace ServerPickerX.Services.SystemFirewalls
                     }
 
                     string ruleName = _ownershipService.BuildRuleName(gameId, serverKey);
+
+                    // Fail closed if a colliding rule exists with non-owned/unverifiable or manually disabled state
+                    if (existingByName.TryGetValue(ruleName, out WindowsFirewallRuleEntry? existingEntry))
+                    {
+                        bool isOwned = _ownershipService.TryParseOwnedRule(
+                            existingEntry.Name,
+                            existingEntry.Grouping,
+                            existingEntry.Description,
+                            SplitAddresses(existingEntry.RemoteAddresses),
+                            existingEntry.Enabled,
+                            existingEntry.IsOutboundBlock,
+                            out FirewallOwnershipRule? existingOwned);
+
+                        if (!isOwned || existingOwned == null)
+                        {
+                            string conflictMsg = "Existing firewall rule with matching name failed ownership verification and was preserved.";
+                            await _loggerService.LogWarningAsync($"Preserving colliding non-owned rule '{ruleName}' while blocking '{serverKey}'.");
+                            failedItems.Add(new FirewallItemError(serverKey, conflictMsg));
+                            continue;
+                        }
+
+                        if (!existingOwned.IsEnabled)
+                        {
+                            string disabledMsg = "Existing ServerPicker+ rule is manually disabled in Windows Firewall and was preserved.";
+                            await _loggerService.LogWarningAsync($"Preserving disabled owned rule '{ruleName}' while blocking '{serverKey}'.");
+                            failedItems.Add(new FirewallItemError(serverKey, disabledMsg));
+                            continue;
+                        }
+                    }
+
                     string groupName = _ownershipService.BuildRuleGroup();
                     string description = _ownershipService.BuildRuleDescription(gameId, gameMode, serverKey);
 
@@ -114,35 +152,69 @@ namespace ServerPickerX.Services.SystemFirewalls
                             IsOutboundBlock = true
                         });
 
-                        succeededCount++;
+                        attemptedRuleNames[serverKey] = ruleName;
                     }
                     catch (Exception ex)
                     {
-                        await _loggerService.LogErrorAsync($"Failed to add firewall rule for '{serverKey}'", ex.Message);
-                        failedItems.Add(new FirewallItemError(serverKey, ex.Message));
+                        string detail = FormatExceptionDetail(ex);
+                        await _loggerService.LogErrorAsync($"Failed to add firewall rule for '{serverKey}' ({ruleName})", detail);
+                        failedItems.Add(new FirewallItemError(serverKey, detail));
                     }
                 }
 
-                bool allSucceeded = failedItems.Count == 0;
+                // Re-inspect rules to confirm newly applied rules are actually present and enabled
+                bool stateVerified = false;
+                int succeededCount = attemptedRuleNames.Count;
+                try
+                {
+                    HashSet<string> verifiedActive = InspectOwnedRulesInternal(includeLegacy: false)
+                        .Where(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled)
+                        .Select(r => r.RuleName)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    stateVerified = true;
+                    succeededCount = 0;
+                    foreach ((string serverKey, string ruleName) in attemptedRuleNames)
+                    {
+                        if (verifiedActive.Contains(ruleName))
+                        {
+                            succeededCount++;
+                        }
+                        else
+                        {
+                            failedItems.Add(new FirewallItemError(serverKey, "Rule was not found during post-write verification."));
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    await _loggerService.LogWarningAsync($"Post-block verification could not re-read firewall state: {FormatExceptionDetail(ex)}");
+                }
+
+                bool allSucceeded = failedItems.Count == 0 && stateVerified;
                 return new FirewallOperationResult
                 {
                     Succeeded = allSucceeded,
                     AttemptedCount = servers.Count,
                     SucceededCount = succeededCount,
+                    StateVerified = stateVerified,
                     FailedItems = failedItems,
                     ErrorMessage = allSucceeded
                         ? string.Empty
-                        : $"{failedItems.Count} of {servers.Count} server rules failed to apply."
+                        : FormatOperationError("Block servers", servers.Count, succeededCount, failedItems, stateVerified)
                 };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync("Failed to block servers in Windows Firewall", ex.Message);
+                string detail = FormatExceptionDetail(ex);
+                await _loggerService.LogErrorAsync("Failed to block servers in Windows Firewall", detail);
                 return new FirewallOperationResult
                 {
                     Succeeded = false,
                     AttemptedCount = servers.Count,
-                    ErrorMessage = ex.Message
+                    StateVerified = false,
+                    FailedItems = [new FirewallItemError(gameMode, detail)],
+                    ErrorMessage = $"Block servers failed: {detail} Log: {AppPaths.GetLogFilePath()}"
                 };
             }
             finally
@@ -162,34 +234,31 @@ namespace ServerPickerX.Services.SystemFirewalls
             {
                 if (servers.Count == 0)
                 {
-                    return new FirewallOperationResult { Succeeded = true, AttemptedCount = 0, SucceededCount = 0 };
+                    return new FirewallOperationResult { Succeeded = true, AttemptedCount = 0, SucceededCount = 0, StateVerified = true };
                 }
 
                 if (!_policyAdapter.IsFirewallAvailable())
                 {
+                    string msg = $"Unblock servers failed: Windows Firewall COM interface is unavailable. See log: {AppPaths.GetLogFilePath()}";
+                    await _loggerService.LogErrorAsync("Unblock servers aborted", msg);
                     return new FirewallOperationResult
                     {
                         Succeeded = false,
                         AttemptedCount = servers.Count,
-                        ErrorMessage = "Windows Firewall COM interface is unavailable."
+                        StateVerified = false,
+                        ErrorMessage = msg
                     };
                 }
 
-                IReadOnlyList<WindowsFirewallRuleEntry> currentRules = _policyAdapter.GetAllRules();
-                var ownedByName = currentRules
-                    .Select(entry => _ownershipService.TryParseOwnedRule(
-                        entry.Name,
-                        entry.Grouping,
-                        entry.Description,
-                        SplitAddresses(entry.RemoteAddresses),
-                        entry.Enabled,
-                        entry.IsOutboundBlock,
-                        out FirewallOwnershipRule? parsed) ? parsed : null)
-                    .Where(rule => rule != null)
-                    .ToDictionary(rule => rule!.RuleName, rule => rule!, StringComparer.OrdinalIgnoreCase);
+                // Only target rules verified as ServerPicker+-owned and enabled; preserve disabled or unrelated rules
+                IReadOnlyList<FirewallOwnershipRule> verifiedOwned = InspectOwnedRulesInternal(includeLegacy: false)
+                    .Where(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled)
+                    .ToList();
+
+                var ownedByName = verifiedOwned.ToDictionary(rule => rule.RuleName, rule => rule, StringComparer.OrdinalIgnoreCase);
 
                 var failedItems = new List<FirewallItemError>();
-                int succeededCount = 0;
+                var removedTargets = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
                 foreach (ServerModel server in servers)
                 {
@@ -200,50 +269,133 @@ namespace ServerPickerX.Services.SystemFirewalls
 
                     try
                     {
+                        var namesToRemove = new List<string>();
                         if (ownedByName.ContainsKey(canonicalRuleName))
                         {
-                            _policyAdapter.RemoveRuleByName(canonicalRuleName);
+                            namesToRemove.Add(canonicalRuleName);
                         }
                         else
                         {
-                            // Fallback: match owned rule by explicit metadata when server key matches this game
-                            foreach (FirewallOwnershipRule candidate in ownedByName.Values.Where(r =>
+                            foreach (FirewallOwnershipRule candidate in verifiedOwned.Where(r =>
                                          r.GameId.Equals(gameId, StringComparison.OrdinalIgnoreCase) &&
                                          r.ServerKey.Equals(serverKey, StringComparison.OrdinalIgnoreCase)))
                             {
-                                _policyAdapter.RemoveRuleByName(candidate.RuleName);
+                                namesToRemove.Add(candidate.RuleName);
                             }
                         }
 
-                        succeededCount++;
+                        var actuallyRemoved = new List<string>();
+                        foreach (string name in namesToRemove.Distinct(StringComparer.OrdinalIgnoreCase))
+                        {
+                            _policyAdapter.RemoveRuleByName(name);
+                            actuallyRemoved.Add(name);
+                        }
+
+                        removedTargets[serverKey] = actuallyRemoved;
                     }
                     catch (Exception ex)
                     {
-                        await _loggerService.LogErrorAsync($"Failed to remove firewall rule for '{serverKey}'", ex.Message);
-                        failedItems.Add(new FirewallItemError(serverKey, ex.Message));
+                        string detail = FormatExceptionDetail(ex);
+                        await _loggerService.LogErrorAsync($"Failed to remove firewall rule for '{serverKey}'", detail);
+                        failedItems.Add(new FirewallItemError(serverKey, detail));
                     }
                 }
 
-                bool allSucceeded = failedItems.Count == 0;
+                // Verify removed rules no longer exist
+                bool stateVerified = false;
+                int succeededCount = removedTargets.Count;
+                try
+                {
+                    HashSet<string> remainingActive = InspectOwnedRulesInternal(includeLegacy: false)
+                        .Where(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus && r.IsEnabled)
+                        .Select(r => r.RuleName)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    stateVerified = true;
+                    succeededCount = 0;
+                    foreach ((string serverKey, List<string> targetNames) in removedTargets)
+                    {
+                        if (targetNames.Any(remainingActive.Contains))
+                        {
+                            failedItems.Add(new FirewallItemError(serverKey, "Rule remained present in Windows Firewall after removal attempt."));
+                        }
+                        else
+                        {
+                            succeededCount++;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    await _loggerService.LogWarningAsync($"Post-unblock verification could not re-read firewall state: {FormatExceptionDetail(ex)}");
+                }
+
+                bool allUnblocked = failedItems.Count == 0 && stateVerified;
                 return new FirewallOperationResult
                 {
-                    Succeeded = allSucceeded,
+                    Succeeded = allUnblocked,
                     AttemptedCount = servers.Count,
                     SucceededCount = succeededCount,
+                    StateVerified = stateVerified,
                     FailedItems = failedItems,
-                    ErrorMessage = allSucceeded
+                    ErrorMessage = allUnblocked
                         ? string.Empty
-                        : $"{failedItems.Count} of {servers.Count} server rules failed to remove."
+                        : FormatOperationError("Unblock servers", servers.Count, succeededCount, failedItems, stateVerified)
                 };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync("Failed to unblock servers in Windows Firewall", ex.Message);
+                string detail = FormatExceptionDetail(ex);
+                await _loggerService.LogErrorAsync("Failed to unblock servers in Windows Firewall", detail);
                 return new FirewallOperationResult
                 {
                     Succeeded = false,
                     AttemptedCount = servers.Count,
-                    ErrorMessage = ex.Message
+                    StateVerified = false,
+                    FailedItems = [new FirewallItemError(gameMode, detail)],
+                    ErrorMessage = $"Unblock servers failed: {detail} Log: {AppPaths.GetLogFilePath()}"
+                };
+            }
+            finally
+            {
+                _operationLock.Release();
+            }
+        }
+
+        public async Task<FirewallInspectionResult> InspectOwnedRulesAsync(
+            bool includeLegacy = true,
+            CancellationToken cancellationToken = default)
+        {
+            await _operationLock.WaitAsync(cancellationToken);
+            try
+            {
+                if (!_policyAdapter.IsFirewallAvailable())
+                {
+                    return new FirewallInspectionResult
+                    {
+                        Succeeded = false,
+                        IsFirewallAvailable = false,
+                        ErrorMessage = "Windows Firewall COM interface is unavailable."
+                    };
+                }
+
+                List<FirewallOwnershipRule> rules = InspectOwnedRulesInternal(includeLegacy);
+                return new FirewallInspectionResult
+                {
+                    Succeeded = true,
+                    IsFirewallAvailable = true,
+                    Rules = rules
+                };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                string detail = FormatExceptionDetail(ex);
+                await _loggerService.LogErrorAsync("Failed to inspect Windows Firewall owned rules", detail);
+                return new FirewallInspectionResult
+                {
+                    Succeeded = false,
+                    IsFirewallAvailable = true,
+                    ErrorMessage = detail
                 };
             }
             finally
@@ -256,25 +408,8 @@ namespace ServerPickerX.Services.SystemFirewalls
             bool includeLegacy = true,
             CancellationToken cancellationToken = default)
         {
-            await _operationLock.WaitAsync(cancellationToken);
-            try
-            {
-                if (!_policyAdapter.IsFirewallAvailable())
-                {
-                    return [];
-                }
-
-                return InspectOwnedRulesInternal(includeLegacy);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                await _loggerService.LogErrorAsync("Failed to inspect Windows Firewall owned rules", ex.Message);
-                return [];
-            }
-            finally
-            {
-                _operationLock.Release();
-            }
+            FirewallInspectionResult result = await InspectOwnedRulesAsync(includeLegacy, cancellationToken);
+            return result.Rules;
         }
 
         public async Task<FirewallCleanupResult> RemoveAllOwnedRulesAsync(
@@ -301,11 +436,15 @@ namespace ServerPickerX.Services.SystemFirewalls
                 {
                     if (rule.Origin == FirewallRuleOrigin.ServerPickerPlus)
                     {
-                        targets.Add(rule);
+                        // Preserve manually disabled owned rules cleanly
+                        if (rule.IsEnabled)
+                        {
+                            targets.Add(rule);
+                        }
                     }
                     else if (rule.Origin == FirewallRuleOrigin.LegacyServerPickerX)
                     {
-                        if (includeLegacy && rule.PlatformIdentifier == "LegacyVerified")
+                        if (includeLegacy && rule.IsEnabled && rule.PlatformIdentifier == "LegacyVerified")
                         {
                             targets.Add(rule);
                         }
@@ -341,13 +480,15 @@ namespace ServerPickerX.Services.SystemFirewalls
                     }
                     catch (Exception ex)
                     {
-                        await _loggerService.LogErrorAsync($"Failed to remove owned rule '{target.RuleName}'", ex.Message);
-                        errors.Add(new FirewallItemError(target.RuleName, ex.Message));
+                        string detail = FormatExceptionDetail(ex);
+                        await _loggerService.LogErrorAsync($"Failed to remove owned rule '{target.RuleName}'", detail);
+                        errors.Add(new FirewallItemError(target.RuleName, detail));
                     }
                 }
 
                 // Verify removal by inspecting remaining rules
                 HashSet<string> stillPresent = InspectOwnedRulesInternal(includeLegacy)
+                    .Where(r => r.IsEnabled)
                     .Select(r => r.RuleName)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -368,11 +509,12 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync("Failed during application-scoped Windows Firewall cleanup", ex.Message);
+                string detail = FormatExceptionDetail(ex);
+                await _loggerService.LogErrorAsync("Failed during application-scoped Windows Firewall cleanup", detail);
                 return new FirewallCleanupResult
                 {
                     Succeeded = false,
-                    Errors = [new FirewallItemError("Cleanup", ex.Message)]
+                    Errors = [new FirewallItemError("Cleanup", detail)]
                 };
             }
             finally
@@ -402,8 +544,11 @@ namespace ServerPickerX.Services.SystemFirewalls
                     };
                 }
 
-                // Only permit removing rules verified as ServerPicker+ or legacy Server Picker X
+                // Only permit removing rules verified as enabled ServerPicker+ rules or verified enabled legacy rules
                 HashSet<string> allowedNames = InspectOwnedRulesInternal(includeLegacy: true)
+                    .Where(r => r.IsEnabled &&
+                                (r.Origin == FirewallRuleOrigin.ServerPickerPlus ||
+                                 (r.Origin == FirewallRuleOrigin.LegacyServerPickerX && r.PlatformIdentifier == "LegacyVerified")))
                     .Select(r => r.RuleName)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -433,7 +578,9 @@ namespace ServerPickerX.Services.SystemFirewalls
                     }
                     catch (Exception ex)
                     {
-                        errors.Add(new FirewallItemError(ruleName, ex.Message));
+                        string detail = FormatExceptionDetail(ex);
+                        await _loggerService.LogErrorAsync($"Failed to remove verified rule '{ruleName}'", detail);
+                        errors.Add(new FirewallItemError(ruleName, detail));
                     }
                 }
 
@@ -445,6 +592,16 @@ namespace ServerPickerX.Services.SystemFirewalls
                     FailedCount = errors.Count,
                     RemovedRuleNames = removed,
                     Errors = errors
+                };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                string detail = FormatExceptionDetail(ex);
+                await _loggerService.LogErrorAsync("Failed during targeted Windows Firewall rule removal", detail);
+                return new FirewallCleanupResult
+                {
+                    Succeeded = false,
+                    Errors = [new FirewallItemError("RemoveRulesByNames", detail)]
                 };
             }
             finally
@@ -510,8 +667,10 @@ namespace ServerPickerX.Services.SystemFirewalls
                 if (includeLegacy &&
                     _ownershipService.IsKnownLegacyRule(
                         entry.Name,
+                        entry.Grouping,
                         entry.Description,
                         addresses,
+                        entry.Enabled,
                         entry.IsOutboundBlock,
                         out FirewallOwnershipRule? legacyRule) && legacyRule != null)
                 {
@@ -520,6 +679,41 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
 
             return results;
+        }
+
+        private static string FormatExceptionDetail(Exception ex)
+        {
+            string msg = string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
+            return ex.HResult is not 0 and not -2146233088 and not -2147024809
+                ? $"{msg} (0x{ex.HResult:X8})"
+                : msg;
+        }
+
+        private static string FormatOperationError(
+            string operationName,
+            int attemptedCount,
+            int succeededCount,
+            IReadOnlyList<FirewallItemError> failedItems,
+            bool stateVerified)
+        {
+            string progress = succeededCount > 0 && failedItems.Count > 0
+                ? $"Partially completed ({succeededCount} of {attemptedCount} succeeded; {failedItems.Count} failed)."
+                : $"{failedItems.Count} of {attemptedCount} failed.";
+
+            string sample = failedItems.Count > 0
+                ? string.Join("; ", failedItems.Take(2).Select(f => $"{f.ItemKey}: {f.Message}"))
+                : string.Empty;
+            if (failedItems.Count > 2)
+            {
+                sample += $"; +{failedItems.Count - 2} more";
+            }
+
+            string verifyNote = stateVerified
+                ? "Firewall state verified."
+                : "Resulting firewall state could not be verified.";
+
+            string detailsPart = string.IsNullOrWhiteSpace(sample) ? verifyNote : $"{sample} ({verifyNote})";
+            return $"{operationName}: {progress} {detailsPart} Log: {AppPaths.GetLogFilePath()}";
         }
 
         private static string GetServerKey(ServerModel server)

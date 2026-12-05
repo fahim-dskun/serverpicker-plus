@@ -4,6 +4,7 @@
         <SelfContained>true</SelfContained>
         <!-- Bundles everything into a single executable file -->
         <PublishSingleFile>true</PublishSingleFile>
+        <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
         <!-- Unnecessary assemblies or unused code are trimmed to reduce build size -->
         <PublishTrimmed>true</PublishTrimmed>
         <!-- Required for Windows firewall COM interop -->
@@ -27,15 +28,16 @@
         <PackageProjectUrl>https://github.com/fahim-dskun/serverpicker-plus</PackageProjectUrl>
         <RepositoryUrl>https://github.com/fahim-dskun/serverpicker-plus</RepositoryUrl>
         <ApplicationIcon>Assets\branding\app-icon.ico</ApplicationIcon>
-        <Version>1.0.0</Version>
-        <InformationalVersion>1.0.0</InformationalVersion>
+        <Version>1.0.0-beta.1</Version>
+        <InformationalVersion>1.0.0-beta.1</InformationalVersion>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <AssemblyVersion>1.0.0.0</AssemblyVersion>
         <FileVersion>1.0.0.0</FileVersion>
     </PropertyGroup>
 
     <ItemGroup>
-        <AvaloniaResource Include="Assets\**" />
+        <InternalsVisibleTo Include="ServerPickerX.Tests" />
+        <AvaloniaResource Include="Assets\**" Exclude="Assets\branding\**\*.svg;Assets\branding\linux\**;Assets\branding\app-icon.png;Assets\branding\tray-dark-16.png;Assets\branding\tray-dark-20.png;Assets\branding\tray-dark-24.png;Assets\branding\tray-dark-32.png;Assets\branding\tray-light-16.png;Assets\branding\tray-light-20.png;Assets\branding\tray-light-24.png;Assets\branding\tray-light-32.png" />
         <AvaloniaResource Include="Themes\**" />
         <AvaloniaResource Include="Locales\**" />
         <EmbeddedResource Include="ServerDefinitions.json" />
@@ -50,16 +52,13 @@
             <EmbedInteropTypes>true</EmbedInteropTypes>
         </Reference>
         <PackageReference Include="Avalonia" Version="12.0.4" />
-        <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.0.0" />
         <PackageReference Include="Avalonia.Desktop" Version="12.0.4" />
         <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.4" />
         <PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.4" />
-        <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-        <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.2" />
+        <!-- Remove AvaloniaUI.DiagnosticsSupport from Release builds -->
+        <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.2" Condition="'$(Configuration)' == 'Debug'" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="MessageBox.Avalonia" Version="12.0.0" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.9" />
-        <PackageReference Include="Optris.Icons.Avalonia.FontAwesome" Version="12.0.7" />
-        <PackageReference Include="Optris.Icons.Avalonia.MaterialDesign" Version="12.0.7" />
     </ItemGroup>
 </Project>

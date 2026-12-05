@@ -51,8 +51,17 @@ namespace ServerPickerX.Models
         public bool Succeeded { get; init; }
         public int AttemptedCount { get; init; }
         public int SucceededCount { get; init; }
+        public bool StateVerified { get; init; } = true;
         public IReadOnlyList<FirewallItemError> FailedItems { get; init; } = [];
         public IReadOnlyList<string> Warnings { get; init; } = [];
+        public string ErrorMessage { get; init; } = string.Empty;
+    }
+
+    public sealed record FirewallInspectionResult
+    {
+        public bool Succeeded { get; init; }
+        public bool IsFirewallAvailable { get; init; } = true;
+        public IReadOnlyList<FirewallOwnershipRule> Rules { get; init; } = [];
         public string ErrorMessage { get; init; } = string.Empty;
     }
 

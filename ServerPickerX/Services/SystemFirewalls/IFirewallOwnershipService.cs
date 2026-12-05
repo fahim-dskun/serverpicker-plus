@@ -21,8 +21,10 @@ namespace ServerPickerX.Services.SystemFirewalls
 
         bool IsKnownLegacyRule(
             string ruleName,
+            string? ruleGroup,
             string? description,
             IReadOnlyList<string> remoteAddresses,
+            bool isEnabled,
             bool isOutboundBlock,
             out FirewallOwnershipRule? parsedRule);
 

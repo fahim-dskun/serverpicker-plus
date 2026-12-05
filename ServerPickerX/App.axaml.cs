@@ -96,7 +96,6 @@ namespace ServerPickerX
                 throw ex;
             });
 
-            serviceCollection.AddTransient<MainWindowViewModel>();
             serviceCollection.AddTransient<MainShellViewModel>();
 
             ConfigureTestOrPreviewServices?.Invoke(serviceCollection);
