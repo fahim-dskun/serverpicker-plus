@@ -57,11 +57,11 @@ namespace ServerPickerX.Services.Games
             (string displayName, string subtitle, string iconPath, string accentHex, bool isPrimary, double cornerPx, double edgeBleedPx) =
                 definition.Id.ToLowerInvariant() switch
                 {
-                    "cs2" => ("Counter-Strike 2", "Global Valve SDR Relays", "/Assets/games/cs.png", "#FFAB29", true, 16.0, -1.5),
+                    "cs2" => ("Counter-Strike 2", "Global Valve SDR Relays", "/Assets/games/cs.png", "#FFAB29", true, 0.0, 0.0),
                     "deadlock" => ("Deadlock", "Valve SDR Relays", "/Assets/games/deadlock.png", "#EFDCBA", true, 0.0, 0.0),
                     "marathon" => ("Marathon", "Steam Datagram Relays", "/Assets/games/marathon.png", "#BFFF00", true, 0.0, 0.0),
-                    "the_finals" => ("THE FINALS", "Steam Datagram Relays", "/Assets/games/finals.png", "#E92D4F", true, 12.0, -1.5),
-                    "cs2_perfect_world" => ("CS2 Perfect World", "China Mainland Relays", "/Assets/games/cs.png", "#FFAB29", false, 8.0, -1.0),
+                    "the_finals" => ("THE FINALS", "Steam Datagram Relays", "/Assets/games/finals.png", "#FFB81C", true, 0.0, 0.0),
+                    "cs2_perfect_world" => ("CS2 Perfect World", "China Mainland Relays", "/Assets/games/cs.png", "#FFAB29", false, 0.0, 0.0),
                     _ => (
                         string.IsNullOrWhiteSpace(definition.DisplayName) ? definition.GameMode : definition.DisplayName,
                         $"App ID {definition.AppId}",

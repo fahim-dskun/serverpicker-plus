@@ -29,12 +29,17 @@
    - [ ] Run **Network Diagnostics** and confirm real Internet, DNS, Gateway, Steam SDR API, and Firewall checks report accurate results.
    - [ ] Run **Flush DNS Cache** and verify exit code 0.
    - [ ] Click **Open Full Network Reset...**, verify explicit warning modal appears, and confirm it opens `ms-settings:network-reset` without executing silent resets.
+7. **Tactile Interface Audio & Tray Theme Verification (V1.0)**
+   - [ ] Verify Windows File Explorer, Taskbar, and `Alt+Tab` icons render crisp `app-icon.ico` graphics.
+   - [ ] Switch Windows Personalization **Taskbar theme** between Dark and Light; launch ServerPicker+ and verify matching `tray-dark.ico` / `tray-light.ico` contrast.
+   - [ ] With speakers/headphones connected, verify `30%` default playback on **Preview Sound**, game selection, navigation, server ticks, toggles, and confirmations — and confirm muting or `0%` volume produces total silence.
 
 ## Linux (Ubuntu / Arch VM with `iptables` & `sudo`)
 
 1. **Chain Isolation (`SERVERPICKER_PLUS`)**
    - [ ] Run `./RunServerPickerPlus.sh` on a VM with existing `UFW`/`Docker`/`INPUT` rules.
    - [ ] Block servers and verify `sudo iptables -S SERVERPICKER_PLUS` contains only `-m comment --comment "spplus:v1:..." -j DROP` rules and `INPUT` has a single jump to `SERVERPICKER_PLUS`.
-   - [ ] Run **Unblock All** and **Reset ServerPicker+**; confirm `SERVERPICKER_PLUS` is flushed/removed while all pre-existing `INPUT`/`DOCKER`/`UFW` rules remain untouched.
-2. **Tray & Desktop Fallback**
+   - [ ] Run **Unblock All (This Game)** and **Reset ServerPicker+**; confirm `SERVERPICKER_PLUS` is flushed/removed while all pre-existing `INPUT`/`DOCKER`/`UFW` rules remain untouched.
+2. **Tray, Desktop & Audio Fallback**
    - [ ] Verify tray icon behavior on GNOME/KDE with AppIndicator, and verify graceful minimize fallback on minimal WMs without tray support.
+   - [ ] Test interactive audio with `pw-play`, `paplay`, or `aplay`, and verify clean unavailability reporting when no CLI audio player exists.

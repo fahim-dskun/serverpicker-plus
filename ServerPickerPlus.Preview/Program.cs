@@ -222,33 +222,13 @@ namespace ServerPickerPlus.Preview
                 });
                 await CaptureAsync("02_game_picker_clean.png");
 
-                // 3. Game Picker WITH active cursor spotlight hover + sweep frames
-                string framesDir = Path.Combine(outputDir, "spotlight_frames");
-                Directory.CreateDirectory(framesDir);
-                Point[] sweepPoints =
-                [
-                    new Point(35, 16),
-                    new Point(115, 16),
-                    new Point(205, 16),
-                    new Point(215, 120),
-                    new Point(150, 225),
-                    new Point(40, 200)
-                ];
-
-                for (int i = 0; i < sweepPoints.Length; i++)
+                // 3. Game Picker WITH active cursor spotlight hover
+                await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    Point pt = sweepPoints[i];
-                    await Dispatcher.UIThread.InvokeAsync(() =>
-                    {
-                        SpotlightBorder? firstCard = window.GetVisualDescendants().OfType<SpotlightBorder>().FirstOrDefault();
-                        firstCard?.SetSimulatedHoverState(true, pt);
-                    });
-                    await CaptureAsync(Path.Combine("spotlight_frames", $"frame_{i + 1:D2}.png"), 120);
-                    if (i == 1)
-                    {
-                        await CaptureAsync("03_game_picker_hovered.png", 60);
-                    }
-                }
+                    SpotlightBorder? firstCard = window.GetVisualDescendants().OfType<SpotlightBorder>().FirstOrDefault();
+                    firstCard?.SetSimulatedHoverState(true, new Point(115, 16));
+                });
+                await CaptureAsync("03_game_picker_hovered.png", 120);
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
@@ -362,11 +342,19 @@ namespace ServerPickerPlus.Preview
 
         private static string? GetArgValue(string[] args, string key)
         {
-            foreach (string arg in args)
+            for (int i = 0; i < args.Length; i++)
             {
+                string arg = args[i];
                 if (arg.StartsWith(key + "=", StringComparison.OrdinalIgnoreCase))
                 {
                     return arg[(key.Length + 1)..];
+                }
+
+                if (string.Equals(arg, key, StringComparison.OrdinalIgnoreCase) &&
+                    i + 1 < args.Length &&
+                    !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                {
+                    return args[i + 1];
                 }
             }
 

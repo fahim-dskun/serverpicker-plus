@@ -166,17 +166,6 @@ try {
     Render-SvgToPng (Join-Path $docsBrandDir "social-preview.svg") (Join-Path $docsBrandDir "social-preview.png") 1280 640
     Render-SvgToPng (Join-Path $docsBrandDir "release-banner.svg") (Join-Path $docsBrandDir "release-banner.png") 1920 1080
 
-    $neutralDir = Join-Path $docsBrandDir "neutral-game-icons"
-    if (Test-Path $neutralDir) {
-        Write-Output "Rendering neutral game fallback icons..."
-        foreach ($gName in @("cs", "deadlock", "marathon", "finals")) {
-            $gSvg = Join-Path $neutralDir "$gName.svg"
-            if (Test-Path $gSvg) {
-                Render-SvgToPng $gSvg (Join-Path $neutralDir "$gName.png") 256 256
-            }
-        }
-    }
-
     Write-Output "ASSET_GENERATION_COMPLETE"
 }
 finally {
