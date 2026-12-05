@@ -26,10 +26,12 @@
         <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/fahim-dskun/serverpicker-plus</PackageProjectUrl>
         <RepositoryUrl>https://github.com/fahim-dskun/serverpicker-plus</RepositoryUrl>
-        <ApplicationIcon>Assets\favicon.ico</ApplicationIcon>
-        <Version>2.0.0</Version>
-        <AssemblyVersion>2.0.0.0</AssemblyVersion>
-        <FileVersion>2.0.0.0</FileVersion>
+        <ApplicationIcon>Assets\branding\app-icon.ico</ApplicationIcon>
+        <Version>1.0.0</Version>
+        <InformationalVersion>1.0.0</InformationalVersion>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <AssemblyVersion>1.0.0.0</AssemblyVersion>
+        <FileVersion>1.0.0.0</FileVersion>
     </PropertyGroup>
 
     <ItemGroup>

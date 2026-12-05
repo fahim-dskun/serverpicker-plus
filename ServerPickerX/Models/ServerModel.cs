@@ -19,16 +19,20 @@ namespace ServerPickerX.Models
         public string Description { get; set; } = string.Empty;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(PingDisplay))]
         private string? ping;
 
         [ObservableProperty]
         private string? status;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(PacketLossDisplay))]
         private string? packetLoss;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(ReachabilityText))]
+        [NotifyPropertyChangedFor(nameof(PingDisplay))]
+        [NotifyPropertyChangedFor(nameof(PacketLossDisplay))]
         private ServerReachability reachability = ServerReachability.Unknown;
 
         [ObservableProperty]
@@ -49,7 +53,23 @@ namespace ServerPickerX.Models
         private long? lastRttMs;
 
         [ObservableProperty]
+        private DateTime? lastPingTimestampUtc;
+
+        [ObservableProperty]
+        private double? lastLossPercent;
+
+        [ObservableProperty]
         private IReadOnlyList<long> pingHistory = [];
+
+        public string PingDisplay =>
+            !string.IsNullOrWhiteSpace(Ping)
+                ? Ping
+                : (Reachability == ServerReachability.Probing ? "Probing..." : "—");
+
+        public string PacketLossDisplay =>
+            !string.IsNullOrWhiteSpace(PacketLoss)
+                ? PacketLoss
+                : (Reachability == ServerReachability.Probing ? "Probing" : "—");
 
         [ObservableProperty]
         private bool hasOverlappingRelays;
@@ -244,6 +264,8 @@ namespace ServerPickerX.Models
                         LastRttMs = null;
                     }
 
+                    LastPingTimestampUtc = DateTime.UtcNow;
+                    LastLossPercent = lossPercent;
                     Ping = successCount > 0 ? finalBestRtt + "ms" : string.Empty;
                     Status = successCount > 0 ? "✅" : "❌";
                     Reachability = successCount > 0 ? ServerReachability.Reachable : ServerReachability.Unreachable;
@@ -255,6 +277,8 @@ namespace ServerPickerX.Models
                 ApplyState(generation, cancelToken, () =>
                 {
                     LastRttMs = null;
+                    LastPingTimestampUtc = DateTime.UtcNow;
+                    LastLossPercent = 100.0;
                     Ping = string.Empty;
                     PacketLoss = string.Empty;
                     Status = "❌";

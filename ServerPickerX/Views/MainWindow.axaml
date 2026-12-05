@@ -14,7 +14,7 @@
         Height="720"
         MinWidth="680"
         MinHeight="520"
-        Icon="/Assets/favicon.ico"
+        Icon="/Assets/branding/app-icon.ico"
         Background="#000000"
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
@@ -37,7 +37,12 @@
                       Background="{StaticResource OledShellBrush}"
                       ColumnDefinitions="Auto,*,Auto"
                       PointerPressed="TitleBar_PointerPressed">
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" Margin="14,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="9" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <Image Source="/Assets/branding/logo.png"
+                               Width="18"
+                               Height="18"
+                               RenderOptions.BitmapInterpolationMode="HighQuality"
+                               VerticalAlignment="Center" />
                         <TextBlock Text="ServerPicker+"
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
@@ -116,7 +121,7 @@
                                    VerticalAlignment="Center"
                                    TextWrapping="Wrap" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
-                            <Button Classes="oled-btn" Padding="10,4" Content="Clean Up Owned Rules" Command="{Binding CleanupStartupRulesCommand}" />
+                            <Button Classes="oled-btn" Padding="10,4" Content="Clean Up Rules (All Games)" Command="{Binding CleanupStartupRulesCommand}" />
                             <Button Classes="oled-btn" Padding="10,4" Content="Inspect in Recovery" Command="{Binding InspectStartupRulesCommand}" />
                             <Button Classes="oled-icon-btn" Padding="6,4" Content="✕" Command="{Binding DismissStartupRuleWarningCommand}" />
                         </StackPanel>
@@ -268,9 +273,13 @@
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center">
                     <StackPanel Spacing="16">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <PathIcon Data="{StaticResource IconShieldCheck}" Width="20" Height="20" Foreground="#E5E5E5" />
-                            <TextBlock Text="Welcome to ServerPicker+" FontSize="19" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <Image Source="/Assets/branding/logo.png"
+                                   Width="28"
+                                   Height="28"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                                   VerticalAlignment="Center" />
+                            <TextBlock Text="Welcome to ServerPicker+" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Text="ServerPicker+ manages game server access using your system firewall. Administrator access is required to apply or remove server blocks. Your game files are not modified."
                                    FontSize="13"
@@ -502,6 +511,31 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                             <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelAppResetCommand}" />
                             <Button Classes="oled-danger-btn" Content="Execute Reset" Command="{Binding ConfirmAppResetCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 10: Unsaved Preset Changes Confirmation -->
+            <Border IsVisible="{Binding ShowUnsavedPresetDialog}" Background="#CC000000">
+                <Border MaxWidth="460"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="{StaticResource SemanticAmberBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="24"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Unsaved Preset Changes" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource SemanticAmberBrush}" />
+                        <TextBlock Text="{Binding UnsavedPresetPromptText}"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelUnsavedPresetDialogCommand}" />
+                            <Button Classes="oled-btn" Content="Discard Changes" Command="{Binding DiscardAndProceedUnsavedPresetCommand}" />
+                            <Button Classes="oled-primary-btn" Content="Save &amp; Continue" IsDefault="True" Command="{Binding SaveAndProceedUnsavedPresetCommand}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

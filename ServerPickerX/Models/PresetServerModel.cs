@@ -45,7 +45,8 @@ namespace ServerPickerX.Models
                 return cachedValue;
             }
 
-            string assetUri = $"avares://ServerPickerX{flagPath}";
+            string assemblyName = typeof(PresetServerModel).Assembly.GetName().Name ?? "ServerPickerPlus";
+            string assetUri = $"avares://{assemblyName}/{flagPath.TrimStart('/')}";
 
             try
             {

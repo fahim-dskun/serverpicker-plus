@@ -134,12 +134,27 @@
                                        FontWeight="SemiBold"
                                        TextTrimming="CharacterEllipsis"
                                        Foreground="{StaticResource OledTextPrimaryBrush}" />
-                            <TextBlock FontSize="11.5"
-                                       TextTrimming="CharacterEllipsis"
-                                       Foreground="{StaticResource OledTextSecondaryBrush}">
-                                <Run Text="Modified " />
-                                <Run Text="{Binding SelectedPresetItem.LastModifiedUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm} UTC'}" />
-                            </TextBlock>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock FontSize="11.5"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource OledTextSecondaryBrush}"
+                                           VerticalAlignment="Center">
+                                    <Run Text="Modified " />
+                                    <Run Text="{Binding SelectedPresetItem.LastModifiedUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm} UTC'}" />
+                                </TextBlock>
+                                <Border IsVisible="{Binding HasUnsavedPresetEdits}"
+                                        Background="#1AFBBF24"
+                                        BorderBrush="#55FBBF24"
+                                        BorderThickness="1"
+                                        CornerRadius="999"
+                                        Padding="8,1"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="Unsaved changes"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource SemanticAmberBrush}" />
+                                </Border>
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <Button Classes="oled-primary-btn" Content="Apply Preset" Command="{Binding ApplySelectedPresetCommand}" />
@@ -195,6 +210,10 @@
                     </Border>
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0" Spacing="8">
+                        <Button Classes="oled-btn"
+                                Content="Revert Changes"
+                                IsVisible="{Binding HasUnsavedPresetEdits}"
+                                Command="{Binding RevertPresetServerEditsCommand}" />
                         <Button Classes="oled-primary-btn"
                                 Content="Save Server Changes"
                                 Command="{Binding SavePresetServerEditsCommand}" />

@@ -57,8 +57,8 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Consistent Non-Overlapping Counters -->
-                <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,6,12,0">
+                <!-- Consistent Non-Overlapping Counters (hidden while loading or in error state) -->
+                <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,6,12,0" IsVisible="{Binding ShowDashboardCounters}">
                     <TextBlock FontSize="12" Foreground="{StaticResource OledTextSecondaryBrush}" Margin="0,0,10,0">
                         <Run Text="Total " />
                         <Run Text="{Binding TotalServerCount}" FontWeight="SemiBold" Foreground="#F5F5F5" />
@@ -80,6 +80,13 @@
                                Margin="0,0,10,0">
                         <Run Text="· Partial " />
                         <Run Text="{Binding PartiallyBlockedServerCount}" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <TextBlock FontSize="12"
+                               IsVisible="{Binding UnknownFirewallCount}"
+                               Foreground="{StaticResource OledTextMutedBrush}"
+                               Margin="0,0,10,0">
+                        <Run Text="· Unknown " />
+                        <Run Text="{Binding UnknownFirewallCount}" FontWeight="SemiBold" />
                     </TextBlock>
                     <TextBlock FontSize="12" Foreground="{StaticResource OledTextPrimaryBrush}">
                         <Run Text="· Selected " />
@@ -360,7 +367,7 @@
 
                                             <!-- Latency -->
                                             <StackPanel Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
-                                                <TextBlock Text="{Binding Ping, TargetNullValue='—'}"
+                                                <TextBlock Text="{Binding PingDisplay}"
                                                            FontSize="13"
                                                            FontWeight="SemiBold"
                                                            HorizontalAlignment="Right"
@@ -373,7 +380,7 @@
 
                                             <!-- Packet Loss -->
                                             <StackPanel Grid.Column="6" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,12,0">
-                                                <TextBlock Text="{Binding PacketLoss, TargetNullValue='—'}"
+                                                <TextBlock Text="{Binding PacketLossDisplay}"
                                                            FontSize="12.5"
                                                            FontWeight="Medium"
                                                            HorizontalAlignment="Right"
@@ -418,25 +425,23 @@
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
                     <Button Classes="oled-danger-btn"
-                            Command="{Binding BlockSelectedCommand}"
-                            IsEnabled="{Binding !IsBusyOperation}">
+                            Command="{Binding BlockSelectedCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <PathIcon Data="{StaticResource IconShieldBlock}" Width="13" Height="13" Foreground="{StaticResource SemanticRedBrush}" />
                             <TextBlock Text="Block Selected" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button Classes="oled-success-btn"
-                            Command="{Binding UnblockSelectedCommand}"
-                            IsEnabled="{Binding !IsBusyOperation}">
+                            Command="{Binding UnblockSelectedCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="{StaticResource SemanticGreenBrush}" />
                             <TextBlock Text="Unblock Selected" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button Classes="oled-btn"
-                            Content="Unblock All"
+                            Content="Unblock All (This Game)"
                             Command="{Binding UnblockAllCommand}"
-                            IsEnabled="{Binding !IsBusyOperation}" />
+                            ToolTip.Tip="Remove ServerPicker+ firewall blocks for the active game only. Use Cleanup Banner or Recovery to remove rules across all games." />
                 </StackPanel>
 
                 <Button Grid.Column="1"

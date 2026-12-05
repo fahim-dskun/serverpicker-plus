@@ -269,5 +269,215 @@ namespace ServerPickerX.Tests.ViewModels
             Assert.True(vm.IsCompactDensity);
             Assert.Equal("Compact", settings.list_density);
         }
+
+        [Fact]
+        public async Task FirewallActionCommands_EnforceSelectionBusyAndDashboardReadyGuards()
+        {
+            var (vm, _, _, _) = CreateShell();
+            await vm.InitializeAsync();
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
+
+            Assert.True(vm.ShowDashboardCounters);
+            Assert.False(vm.CanBlockSelected);
+            Assert.False(vm.CanUnblockSelected);
+            Assert.True(vm.CanUnblockAll);
+            Assert.False(vm.BlockSelectedCommand.CanExecute(null));
+            Assert.False(vm.UnblockSelectedCommand.CanExecute(null));
+            Assert.True(vm.UnblockAllCommand.CanExecute(null));
+
+            vm.FilteredServers[0].IsSelected = true;
+            Assert.True(vm.CanBlockSelected);
+            Assert.True(vm.CanUnblockSelected);
+            Assert.True(vm.BlockSelectedCommand.CanExecute(null));
+            Assert.True(vm.UnblockSelectedCommand.CanExecute(null));
+
+            vm.IsBusyOperation = true;
+            Assert.False(vm.CanBlockSelected);
+            Assert.False(vm.CanUnblockSelected);
+            Assert.False(vm.CanUnblockAll);
+            Assert.False(vm.BlockSelectedCommand.CanExecute(null));
+
+            vm.IsBusyOperation = false;
+            vm.ServersLoadError = "Simulated fetch failure";
+            Assert.False(vm.ShowDashboardCounters);
+            Assert.False(vm.CanBlockSelected);
+            Assert.False(vm.CanUnblockAll);
+        }
+
+        [Fact]
+        public async Task UnsavedPresetEdits_CancelPreservesSavedPreset_DiscardAndSaveBehaveCorrectly()
+        {
+            var (vm, _, settings, _) = CreateShell();
+            await vm.InitializeAsync();
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
+
+            await settings.AddOrUpdatePresetAsync(new PresetModel
+            {
+                Name = "Preset One",
+                GameMode = "Counter Strike 2",
+                IsClustered = false,
+                BlockedServerKeys = ["iad"]
+            });
+            await settings.AddOrUpdatePresetAsync(new PresetModel
+            {
+                Name = "Preset Two",
+                GameMode = "Counter Strike 2",
+                IsClustered = false,
+                BlockedServerKeys = ["lax"]
+            });
+
+            await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Presets);
+            PresetModel p1 = vm.Presets.First(p => p.Name == "Preset One");
+            PresetModel p2 = vm.Presets.First(p => p.Name == "Preset Two");
+
+            vm.SelectedPresetItem = p1;
+            Assert.False(vm.HasUnsavedPresetEdits);
+
+            PresetServerModel stoEntry = vm.EditingPresetServers.First(s => s.Key == "sto");
+            stoEntry.IsBlocked = true;
+            Assert.True(vm.HasUnsavedPresetEdits);
+
+            // Attempt switching preset -> triggers prompt and keeps p1 + unsaved edit
+            vm.SelectedPresetItem = p2;
+            Assert.True(vm.ShowUnsavedPresetDialog);
+            Assert.Equal(p1, vm.SelectedPresetItem);
+
+            // Cancel keeps edits unsaved and does not mutate stored Preset One
+            vm.CancelUnsavedPresetDialogCommand.Execute(null);
+            Assert.False(vm.ShowUnsavedPresetDialog);
+            Assert.True(vm.HasUnsavedPresetEdits);
+            Assert.DoesNotContain("sto", settings.GetPresetByGameMode("Counter Strike 2", "Preset One")!.BlockedServerKeys);
+
+            // Switching again and discarding reverts sto and switches to p2
+            vm.SelectedPresetItem = p2;
+            Assert.True(vm.ShowUnsavedPresetDialog);
+            vm.DiscardAndProceedUnsavedPresetCommand.Execute(null);
+            Assert.Equal(p2, vm.SelectedPresetItem);
+            Assert.False(vm.HasUnsavedPresetEdits);
+            Assert.DoesNotContain("sto", settings.GetPresetByGameMode("Counter Strike 2", "Preset One")!.BlockedServerKeys);
+
+            // Edit p2, switch back to p1, and Save & Continue
+            vm.EditingPresetServers.First(s => s.Key == "sto").IsBlocked = true;
+            vm.SelectedPresetItem = p1;
+            Assert.True(vm.ShowUnsavedPresetDialog);
+            await vm.SaveAndProceedUnsavedPresetCommand.ExecuteAsync(null);
+            Assert.Equal(p1, vm.SelectedPresetItem);
+            Assert.False(vm.HasUnsavedPresetEdits);
+            Assert.Contains("sto", settings.GetPresetByGameMode("Counter Strike 2", "Preset Two")!.BlockedServerKeys);
+        }
+
+        [Fact]
+        public void LowPingRecommendations_AndUnavailableDisplay_FilterStaleLossyAndJitteryServers()
+        {
+            DateTime now = DateTime.UtcNow;
+
+            var emptyServer = new ServerModel { Name = "empty", Ping = string.Empty, PacketLoss = string.Empty };
+            Assert.Equal("—", emptyServer.PingDisplay);
+            Assert.Equal("—", emptyServer.PacketLossDisplay);
+
+            var staleFast = new ServerModel
+            {
+                Name = "stale",
+                Reachability = ServerReachability.Reachable,
+                LastRttMs = 10,
+                LastPingTimestampUtc = now - TimeSpan.FromMinutes(25),
+                LastLossPercent = 0,
+                PingHistory = [10, 11, 10]
+            };
+
+            var lossyFast = new ServerModel
+            {
+                Name = "lossy",
+                Reachability = ServerReachability.Reachable,
+                LastRttMs = 12,
+                LastPingTimestampUtc = now,
+                LastLossPercent = 25,
+                PingHistory = [12, 12, 12]
+            };
+
+            var jittery = new ServerModel
+            {
+                Name = "jitter",
+                Reachability = ServerReachability.Reachable,
+                LastRttMs = 20,
+                LastPingTimestampUtc = now,
+                LastLossPercent = 0,
+                PingHistory = [20, 180, 20, 160]
+            };
+
+            var steadyGood = new ServerModel
+            {
+                Name = "steady",
+                Reachability = ServerReachability.Reachable,
+                LastRttMs = 28,
+                LastPingTimestampUtc = now,
+                LastLossPercent = 0,
+                PingHistory = [27, 28, 29, 28]
+            };
+
+            IReadOnlyList<ServerModel> top = MainShellViewModel.ComputeRecommendedLowPingServers(
+                [staleFast, lossyFast, jittery, steadyGood, emptyServer],
+                now,
+                maxCount: 2);
+
+            Assert.Equal(2, top.Count);
+            Assert.DoesNotContain(staleFast, top);
+            Assert.DoesNotContain(lossyFast, top);
+            Assert.DoesNotContain(emptyServer, top);
+            Assert.Equal(steadyGood, top[0]);
+            Assert.Equal(jittery, top[1]);
+        }
+
+        [Fact]
+        public async Task InteractionAudio_CoversGameSelectNavigationTogglesAndBulkActions_WithoutStartupOrSliderChatter()
+        {
+            var (vm, _, settings, audio) = CreateShell(rememberLastGame: true, restoreLastPreset: false);
+            settings.game_mode = "Counter Strike 2";
+            await settings.SaveSettingsAsync();
+            audio.Setup(a => a.IsAudioAvailable).Returns(true);
+            audio.Setup(a => a.LastDiagnosticMessage).Returns(string.Empty);
+            audio.Setup(a => a.PlayPreviewAsync()).ReturnsAsync(new AudioPlaybackResult(AudioPlaybackStatus.Played));
+
+            // Startup auto-load suppresses audio chimes
+            await vm.InitializeAsync();
+            audio.Verify(a => a.Play(It.IsAny<TactileSoundKind>()), Times.Never);
+
+            // Interactive game selection plays GameSelect once
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "deadlock"));
+            audio.Verify(a => a.Play(TactileSoundKind.GameSelect), Times.Once);
+
+            // Bulk select triggers single SelectionTick (not once per server)
+            audio.Invocations.Clear();
+            vm.SelectAllServersCommand.Execute(null);
+            audio.Verify(a => a.Play(TactileSoundKind.SelectionTick), Times.Once);
+
+            // Section navigation plays Navigation
+            audio.Invocations.Clear();
+            await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Settings);
+            audio.Verify(a => a.Play(TactileSoundKind.Navigation), Times.Once);
+
+            // Volume slider change must not generate playback spam
+            audio.Invocations.Clear();
+            vm.AudioVolume = 0.45;
+            vm.AudioVolume = 0.50;
+            vm.AudioVolume = 0.55;
+            audio.Verify(a => a.Play(It.IsAny<TactileSoundKind>()), Times.Never);
+
+            // Disabling audio immediately calls Stop()
+            vm.AudioFeedbackEnabled = false;
+            audio.Verify(a => a.Stop(), Times.Once);
+
+            // Re-enabling plays Toggle once
+            audio.Invocations.Clear();
+            vm.AudioFeedbackEnabled = true;
+            audio.Verify(a => a.Play(TactileSoundKind.Toggle), Times.Once);
+
+            // Unavailable preview surfaces warning toast & diagnostic status instead of false success
+            audio.Setup(a => a.PlayPreviewAsync())
+                .ReturnsAsync(new AudioPlaybackResult(AudioPlaybackStatus.Unavailable, "No output device"));
+            await vm.PreviewAudioCommand.ExecuteAsync(null);
+            Assert.Equal("No output device", vm.AudioStatusMessage);
+            Assert.Contains(vm.Toasts, t => t.Title == "Audio Unavailable");
+        }
     }
 }

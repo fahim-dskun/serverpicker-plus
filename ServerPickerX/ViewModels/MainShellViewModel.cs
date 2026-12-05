@@ -133,7 +133,10 @@ namespace ServerPickerX.ViewModels
         private bool glowEffectsEnabled = true;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(GlowIntensityPercentText))]
         private double glowIntensity = 0.75;
+
+        public string GlowIntensityPercentText => $"{Math.Round(GlowIntensity * 100):F0}%";
 
         [ObservableProperty]
         private bool animationsEnabled = true;
@@ -179,23 +182,40 @@ namespace ServerPickerX.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsDashboardReady))]
+        [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
+        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private bool isLoadingServers;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private bool isBusyOperation;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(HasServersLoadError))]
         [NotifyPropertyChangedFor(nameof(IsDashboardReady))]
+        [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
+        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private string serversLoadError = string.Empty;
 
         public bool HasServersLoadError => !string.IsNullOrWhiteSpace(ServersLoadError);
         public bool IsDashboardReady => !IsLoadingServers && !HasServersLoadError;
+        public bool ShowDashboardCounters => IsDashboardReady && TotalServerCount > 0;
+        public bool CanBlockSelected => SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
+        public bool CanUnblockSelected => SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
+        public bool CanUnblockAll => SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
 
         [ObservableProperty]
         private bool hasNoFilteredServers;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private int totalServerCount;
 
         [ObservableProperty]
@@ -212,6 +232,8 @@ namespace ServerPickerX.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(HasSelectedServers))]
+        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
         private int selectedServerCount;
 
         public bool HasSelectedServers => SelectedServerCount > 0;
@@ -249,6 +271,20 @@ namespace ServerPickerX.ViewModels
 
         [ObservableProperty]
         private string presetSearchText = string.Empty;
+
+        private HashSet<string> _loadedPresetBlockedKeys = new(StringComparer.OrdinalIgnoreCase);
+        private PresetModel? _pendingUnsavedNextPreset;
+        private Action? _pendingUnsavedContinuation;
+        private bool _suppressUnsavedPresetGuard;
+
+        [ObservableProperty]
+        private bool hasUnsavedPresetEdits;
+
+        [ObservableProperty]
+        private bool showUnsavedPresetDialog;
+
+        [ObservableProperty]
+        private string unsavedPresetPromptText = string.Empty;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(HasSelectedPreset))]
@@ -360,7 +396,13 @@ namespace ServerPickerX.ViewModels
         private bool audioFeedbackEnabled = true;
 
         [ObservableProperty]
-        private double audioVolume = 0.18;
+        [NotifyPropertyChangedFor(nameof(AudioVolumePercentText))]
+        private double audioVolume = 0.30;
+
+        public string AudioVolumePercentText => $"{Math.Round(AudioVolume * 100):F0}%";
+
+        [ObservableProperty]
+        private string audioStatusMessage = string.Empty;
 
         [ObservableProperty]
         private string versionCheckStatusMessage = string.Empty;
@@ -502,13 +544,18 @@ namespace ServerPickerX.ViewModels
 
             RecordActivity("Startup", $"Initialized {AppMetadata.AppName} ({PermissionBadgeText}).", ToastSeverity.Info);
 
+            if (!_audioService.IsAudioAvailable && !string.IsNullOrWhiteSpace(_audioService.LastDiagnosticMessage))
+            {
+                AudioStatusMessage = _audioService.LastDiagnosticMessage;
+            }
+
             // Startup game restoration + optional startup-only preset restoration
             if (!string.IsNullOrWhiteSpace(initialGameId))
             {
                 GameCardModel? requested = _gameCatalog.GetGameById(initialGameId);
                 if (requested != null)
                 {
-                    await SelectGameInternalAsync(requested, allowStartupPresetRestore: false);
+                    await SelectGameInternalAsync(requested, allowStartupPresetRestore: false, suppressAudio: true);
                 }
             }
             else if (_settings.remember_last_game && !string.IsNullOrWhiteSpace(_settings.game_mode))
@@ -516,7 +563,7 @@ namespace ServerPickerX.ViewModels
                 GameCardModel? remembered = _gameCatalog.GetGameByMode(_settings.game_mode);
                 if (remembered != null)
                 {
-                    await SelectGameInternalAsync(remembered, allowStartupPresetRestore: _settings.restore_last_preset_on_startup);
+                    await SelectGameInternalAsync(remembered, allowStartupPresetRestore: _settings.restore_last_preset_on_startup, suppressAudio: true);
                 }
             }
 
@@ -549,14 +596,14 @@ namespace ServerPickerX.ViewModels
                 case "servers":
                     if (SelectedGame == null && PrimaryGames.Count > 0)
                     {
-                        await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false);
+                        await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false, suppressAudio: true);
                     }
                     CurrentSection = ShellSection.Servers;
                     break;
                 case "presets":
                     if (SelectedGame == null && PrimaryGames.Count > 0)
                     {
-                        await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false);
+                        await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false, suppressAudio: true);
                     }
                     CurrentSection = ShellSection.Presets;
                     break;
@@ -589,7 +636,7 @@ namespace ServerPickerX.ViewModels
                 case "save-preset":
                     if (SelectedGame == null && PrimaryGames.Count > 0)
                     {
-                        await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false);
+                        await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false, suppressAudio: true);
                     }
                     if (AllServers.Count > 0)
                     {
@@ -693,7 +740,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task InspectStartupRulesAsync()
         {
-            _audioService.Play(TactileSoundKind.ButtonClick);
+            _audioService.Play(TactileSoundKind.Navigation);
             CurrentSection = ShellSection.Settings;
             CurrentSettingsCategory = SettingsCategory.Recovery;
             await RefreshRecoveryPreviewAsync();
@@ -708,16 +755,19 @@ namespace ServerPickerX.ViewModels
 
         [RelayCommand]
         public Task SelectGameAsync(GameCardModel? game)
-            => SelectGameInternalAsync(game, allowStartupPresetRestore: false);
+            => SelectGameInternalAsync(game, allowStartupPresetRestore: false, suppressAudio: false);
 
-        private async Task SelectGameInternalAsync(GameCardModel? game, bool allowStartupPresetRestore)
+        private async Task SelectGameInternalAsync(GameCardModel? game, bool allowStartupPresetRestore, bool suppressAudio = false)
         {
             if (game == null)
             {
                 return;
             }
 
-            _audioService.Play(TactileSoundKind.ButtonClick);
+            if (!suppressAudio)
+            {
+                _audioService.Play(TactileSoundKind.GameSelect);
+            }
             _gameLoadCts?.Cancel();
             _gameLoadCts = new CancellationTokenSource();
             CancellationToken ct = _gameLoadCts.Token;
@@ -754,7 +804,16 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private void SwitchGame()
         {
-            _audioService.Play(TactileSoundKind.ButtonClick);
+            if (CurrentSection == ShellSection.Presets && HasUnsavedPresetEdits && SelectedPresetItem != null)
+            {
+                _pendingUnsavedNextPreset = null;
+                _pendingUnsavedContinuation = SwitchGame;
+                UnsavedPresetPromptText = $"'{SelectedPresetItem.Name}' has unsaved server changes. Save or discard before switching games?";
+                ShowUnsavedPresetDialog = true;
+                return;
+            }
+
+            _audioService.Play(TactileSoundKind.Navigation);
             _pingCts?.Cancel();
             CurrentSection = ShellSection.GamePicker;
         }
@@ -762,10 +821,19 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task NavigateToSectionAsync(ShellSection section)
         {
-            _audioService.Play(TactileSoundKind.ButtonClick);
+            if (section != ShellSection.Presets && CurrentSection == ShellSection.Presets && HasUnsavedPresetEdits && SelectedPresetItem != null)
+            {
+                _pendingUnsavedNextPreset = null;
+                _pendingUnsavedContinuation = () => _ = NavigateToSectionAsync(section);
+                UnsavedPresetPromptText = $"'{SelectedPresetItem.Name}' has unsaved server changes. Save or discard before leaving Presets?";
+                ShowUnsavedPresetDialog = true;
+                return;
+            }
+
+            _audioService.Play(TactileSoundKind.Navigation);
             if (section is ShellSection.Servers or ShellSection.Presets && SelectedGame == null && PrimaryGames.Count > 0)
             {
-                await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false);
+                await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false, suppressAudio: true);
             }
 
             CurrentSection = section;
@@ -782,7 +850,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task SelectSettingsCategoryAsync(SettingsCategory category)
         {
-            _audioService.Play(TactileSoundKind.ButtonClick);
+            _audioService.Play(TactileSoundKind.Navigation);
             CurrentSettingsCategory = category;
 
             if (category == SettingsCategory.Recovery)
@@ -1009,13 +1077,73 @@ namespace ServerPickerX.ViewModels
                 server.IsRecommendedLowPing = false;
             }
 
-            foreach (ServerModel top in AllServers
-                         .Where(s => s.Reachability == ServerReachability.Reachable && s.LastRttMs.HasValue)
-                         .OrderBy(s => s.LastRttMs!.Value)
-                         .Take(3))
+            foreach (ServerModel top in ComputeRecommendedLowPingServers(AllServers, DateTime.UtcNow, maxCount: 3))
             {
                 top.IsRecommendedLowPing = true;
             }
+        }
+
+        public static IReadOnlyList<ServerModel> ComputeRecommendedLowPingServers(
+            IEnumerable<ServerModel> servers,
+            DateTime utcNow,
+            int maxCount = 3)
+        {
+            var freshWindow = TimeSpan.FromMinutes(10);
+
+            return servers
+                .Select(s => new { Server = s, Score = ComputeLowPingStabilityScore(s, utcNow, freshWindow) })
+                .Where(x => x.Score.HasValue)
+                .OrderBy(x => x.Score!.Value)
+                .ThenBy(x => x.Server.LastRttMs ?? long.MaxValue)
+                .Take(maxCount)
+                .Select(x => x.Server)
+                .ToList();
+        }
+
+        private static double? ComputeLowPingStabilityScore(ServerModel server, DateTime utcNow, TimeSpan freshWindow)
+        {
+            if (server.Reachability != ServerReachability.Reachable || !server.LastRttMs.HasValue || server.LastRttMs.Value < 0)
+            {
+                return null;
+            }
+
+            if (server.LastPingTimestampUtc.HasValue && (utcNow - server.LastPingTimestampUtc.Value) > freshWindow)
+            {
+                return null;
+            }
+
+            double? loss = server.LastLossPercent ?? ParsePacketLossPercent(server.PacketLoss);
+            if (loss.HasValue && loss.Value > 10.0)
+            {
+                return null;
+            }
+
+            IReadOnlyList<long> history = server.PingHistory;
+            double avgRtt = history != null && history.Count > 0
+                ? history.Average()
+                : server.LastRttMs.Value;
+
+            double jitterPenalty = 0;
+            if (history != null && history.Count >= 2)
+            {
+                double mean = history.Average();
+                double variance = history.Average(sample => Math.Pow(sample - mean, 2));
+                jitterPenalty = Math.Sqrt(variance) * 0.75;
+            }
+
+            double lossPenalty = (loss ?? 0d) * 3.0;
+            return avgRtt + jitterPenalty + lossPenalty;
+        }
+
+        private static double? ParsePacketLossPercent(string? packetLossText)
+        {
+            if (string.IsNullOrWhiteSpace(packetLossText))
+            {
+                return null;
+            }
+
+            string clean = packetLossText.Replace("%", string.Empty, StringComparison.Ordinal).Trim();
+            return double.TryParse(clean, out double parsed) ? parsed : null;
         }
 
         partial void OnSearchTextChanged(string value) => ApplyServerFilterAndSort();
@@ -1084,6 +1212,22 @@ namespace ServerPickerX.ViewModels
             UnblockedServerCount = AllServers.Count(s => s.FirewallState == ServerFirewallState.Unblocked);
             UnknownFirewallCount = AllServers.Count(s => s.FirewallState is ServerFirewallState.Unknown or ServerFirewallState.OperationInProgress);
             SelectedServerCount = AllServers.Count(s => s.IsSelected);
+            NotifyFirewallActionCommandStates();
+        }
+
+        partial void OnIsBusyOperationChanged(bool value) => NotifyFirewallActionCommandStates();
+        partial void OnIsLoadingServersChanged(bool value) => NotifyFirewallActionCommandStates();
+        partial void OnServersLoadErrorChanged(string value) => NotifyFirewallActionCommandStates();
+        partial void OnSelectedGameChanged(GameCardModel? value) => NotifyFirewallActionCommandStates();
+
+        private void NotifyFirewallActionCommandStates()
+        {
+            OnPropertyChanged(nameof(CanBlockSelected));
+            OnPropertyChanged(nameof(CanUnblockSelected));
+            OnPropertyChanged(nameof(CanUnblockAll));
+            BlockSelectedCommand.NotifyCanExecuteChanged();
+            UnblockSelectedCommand.NotifyCanExecuteChanged();
+            UnblockAllCommand.NotifyCanExecuteChanged();
         }
 
         [RelayCommand]
@@ -1115,7 +1259,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private void ToggleListDensity()
         {
-            _audioService.Play(TactileSoundKind.SelectionTick);
+            _audioService.Play(TactileSoundKind.Toggle);
             SelectedListDensity = IsCompactDensity ? "Comfortable" : "Compact";
         }
 
@@ -1151,7 +1295,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
-            _audioService.Play(TactileSoundKind.ButtonClick);
+            _audioService.Play(TactileSoundKind.Toggle);
             IsClustered = !IsClustered;
             _settings.is_clustered = IsClustered;
             await _settings.SaveSettingsAsync();
@@ -1197,16 +1341,12 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
-            List<ServerModel> topLowPing = AllServers
-                .Where(s => s.Reachability == ServerReachability.Reachable && s.LastRttMs.HasValue)
-                .OrderBy(s => s.LastRttMs!.Value)
-                .Take(3)
-                .ToList();
+            IReadOnlyList<ServerModel> topLowPing = ComputeRecommendedLowPingServers(AllServers, DateTime.UtcNow, maxCount: 3);
 
             if (topLowPing.Count == 0)
             {
                 _audioService.Play(TactileSoundKind.Error);
-                AddToast("No Reachable Servers", "Refresh latency first to preview low-ping recommendations.", ToastSeverity.Warning);
+                AddToast("No Reachable Servers", "Refresh latency for stable, low-loss servers first to preview recommendations.", ToastSeverity.Warning);
                 return;
             }
 
@@ -1223,7 +1363,7 @@ namespace ServerPickerX.ViewModels
             ShowSavePresetDialog = true;
         }
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanBlockSelected))]
         private async Task BlockSelectedAsync()
         {
             if (SelectedGame == null || IsBusyOperation)
@@ -1308,7 +1448,7 @@ namespace ServerPickerX.ViewModels
             }
         }
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanUnblockSelected))]
         private async Task UnblockSelectedAsync()
         {
             if (SelectedGame == null || IsBusyOperation)
@@ -1352,7 +1492,7 @@ namespace ServerPickerX.ViewModels
             }
         }
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanUnblockAll))]
         private async Task UnblockAllAsync()
         {
             if (SelectedGame == null || IsBusyOperation || AllServers.Count == 0)
@@ -1495,20 +1635,154 @@ namespace ServerPickerX.ViewModels
             }
         }
 
-        partial void OnSelectedPresetItemChanged(PresetModel? value)
+        partial void OnSelectedPresetItemChanged(PresetModel? oldValue, PresetModel? newValue)
         {
-            EditingPresetServers.Clear();
-            if (value == null)
+            if (_suppressUnsavedPresetGuard)
             {
                 return;
             }
 
+            if (HasUnsavedPresetEdits && oldValue != null && !ReferenceEquals(oldValue, newValue))
+            {
+                _pendingUnsavedNextPreset = newValue;
+                _pendingUnsavedContinuation = null;
+                UnsavedPresetPromptText = $"'{oldValue.Name}' has unsaved server changes. Save or discard before switching presets?";
+                ShowUnsavedPresetDialog = true;
+
+                void RestoreSelection()
+                {
+                    _suppressUnsavedPresetGuard = true;
+                    try
+                    {
+                        SelectedPresetItem = oldValue;
+                    }
+                    finally
+                    {
+                        _suppressUnsavedPresetGuard = false;
+                    }
+                }
+
+                if (Avalonia.Application.Current != null)
+                {
+                    Dispatcher.UIThread.Post(RestoreSelection);
+                }
+                else
+                {
+                    RestoreSelection();
+                }
+
+                return;
+            }
+
+            PopulateEditingPresetServers(newValue);
+        }
+
+        private void PopulateEditingPresetServers(PresetModel? value)
+        {
+            foreach (PresetServerModel existing in EditingPresetServers)
+            {
+                existing.PropertyChanged -= OnEditingPresetServerChanged;
+            }
+
+            EditingPresetServers.Clear();
+            _loadedPresetBlockedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (value == null)
+            {
+                HasUnsavedPresetEdits = false;
+                return;
+            }
+
             var blockedSet = (value.BlockedServerKeys ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _loadedPresetBlockedKeys = blockedSet;
             foreach (ServerModel server in AllServers)
             {
                 string key = GetServerKey(server);
-                EditingPresetServers.Add(new PresetServerModel(server, key, blockedSet.Contains(key)));
+                var entry = new PresetServerModel(server, key, blockedSet.Contains(key));
+                entry.PropertyChanged += OnEditingPresetServerChanged;
+                EditingPresetServers.Add(entry);
             }
+
+            HasUnsavedPresetEdits = false;
+        }
+
+        private void OnEditingPresetServerChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(PresetServerModel.IsBlocked))
+            {
+                _audioService.Play(TactileSoundKind.Toggle);
+                UpdateUnsavedPresetState();
+            }
+        }
+
+        private void UpdateUnsavedPresetState()
+        {
+            if (SelectedPresetItem == null)
+            {
+                HasUnsavedPresetEdits = false;
+                return;
+            }
+
+            var current = EditingPresetServers
+                .Where(s => s.IsBlocked)
+                .Select(s => s.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            HasUnsavedPresetEdits = !current.SetEquals(_loadedPresetBlockedKeys);
+        }
+
+        [RelayCommand]
+        private void RevertPresetServerEdits()
+        {
+            _audioService.Play(TactileSoundKind.ButtonClick);
+            PopulateEditingPresetServers(SelectedPresetItem);
+        }
+
+        [RelayCommand]
+        private void CancelUnsavedPresetDialog()
+        {
+            _pendingUnsavedNextPreset = null;
+            _pendingUnsavedContinuation = null;
+            ShowUnsavedPresetDialog = false;
+        }
+
+        [RelayCommand]
+        private void DiscardAndProceedUnsavedPreset()
+        {
+            PresetModel? nextPreset = _pendingUnsavedNextPreset;
+            Action? continuation = _pendingUnsavedContinuation;
+            _pendingUnsavedNextPreset = null;
+            _pendingUnsavedContinuation = null;
+            ShowUnsavedPresetDialog = false;
+
+            HasUnsavedPresetEdits = false;
+            PopulateEditingPresetServers(SelectedPresetItem);
+
+            if (nextPreset != null)
+            {
+                SelectedPresetItem = nextPreset;
+            }
+
+            continuation?.Invoke();
+        }
+
+        [RelayCommand]
+        private async Task SaveAndProceedUnsavedPresetAsync()
+        {
+            PresetModel? nextPreset = _pendingUnsavedNextPreset;
+            Action? continuation = _pendingUnsavedContinuation;
+            _pendingUnsavedNextPreset = null;
+            _pendingUnsavedContinuation = null;
+            ShowUnsavedPresetDialog = false;
+
+            await SavePresetServerEditsAsync();
+
+            if (nextPreset != null)
+            {
+                SelectedPresetItem = nextPreset;
+            }
+
+            continuation?.Invoke();
         }
 
         [RelayCommand]
@@ -1657,6 +1931,8 @@ namespace ServerPickerX.ViewModels
                 .ToList();
 
             await _settings.AddOrUpdatePresetAsync(SelectedPresetItem);
+            _loadedPresetBlockedKeys = SelectedPresetItem.BlockedServerKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            HasUnsavedPresetEdits = false;
             _audioService.Play(TactileSoundKind.Confirm);
             AddToast("Preset Updated", $"Saved changes to '{SelectedPresetItem.Name}'.", ToastSeverity.Success);
         }
@@ -1710,20 +1986,64 @@ namespace ServerPickerX.ViewModels
         }
 
         // Settings Auto-Persistence
-        partial void OnGlowEffectsEnabledChanged(bool value) => PersistSetting(s => s.glow_effects_enabled = value);
+        partial void OnGlowEffectsEnabledChanged(bool value) => PersistToggleSetting(s => s.glow_effects_enabled = value);
         partial void OnGlowIntensityChanged(double value) => PersistSetting(s => s.glow_intensity = value);
-        partial void OnAnimationsEnabledChanged(bool value) => PersistSetting(s => s.animations_enabled = value);
-        partial void OnReducedMotionChanged(bool value) => PersistSetting(s => s.reduced_motion = value);
-        partial void OnGameAccentLightingEnabledChanged(bool value) => PersistSetting(s => s.game_accent_lighting_enabled = value);
+        partial void OnAnimationsEnabledChanged(bool value) => PersistToggleSetting(s => s.animations_enabled = value);
+        partial void OnReducedMotionChanged(bool value) => PersistToggleSetting(s => s.reduced_motion = value);
+        partial void OnGameAccentLightingEnabledChanged(bool value) => PersistToggleSetting(s => s.game_accent_lighting_enabled = value);
         partial void OnSelectedListDensityChanged(string value) => PersistSetting(s => s.list_density = value);
         partial void OnSelectedCloseBehaviorChanged(string value) => PersistSetting(s => s.close_behavior = value);
-        partial void OnUnblockOnExitChanged(bool value) => PersistSetting(s => s.unblock_on_exit = value);
-        partial void OnWarnBeforeExitWithBlockedServersChanged(bool value) => PersistSetting(s => s.warn_before_exit_with_blocked_servers = value);
-        partial void OnRememberLastGameChanged(bool value) => PersistSetting(s => s.remember_last_game = value);
-        partial void OnRestoreLastPresetOnStartupChanged(bool value) => PersistSetting(s => s.restore_last_preset_on_startup = value);
-        partial void OnVersionCheckOnStartupChanged(bool value) => PersistSetting(s => s.version_check_on_startup = value);
-        partial void OnAudioFeedbackEnabledChanged(bool value) => PersistSetting(s => s.audio_feedback_enabled = value);
-        partial void OnAudioVolumeChanged(double value) => PersistSetting(s => s.audio_volume = value);
+        partial void OnUnblockOnExitChanged(bool value) => PersistToggleSetting(s => s.unblock_on_exit = value);
+        partial void OnWarnBeforeExitWithBlockedServersChanged(bool value) => PersistToggleSetting(s => s.warn_before_exit_with_blocked_servers = value);
+        partial void OnRememberLastGameChanged(bool value) => PersistToggleSetting(s => s.remember_last_game = value);
+        partial void OnRestoreLastPresetOnStartupChanged(bool value) => PersistToggleSetting(s => s.restore_last_preset_on_startup = value);
+        partial void OnVersionCheckOnStartupChanged(bool value) => PersistToggleSetting(s => s.version_check_on_startup = value);
+
+        partial void OnAudioFeedbackEnabledChanged(bool value)
+        {
+            PersistSetting(s => s.audio_feedback_enabled = value);
+            if (!value)
+            {
+                _audioService.Stop();
+                AudioStatusMessage = "Interface sounds muted.";
+            }
+            else
+            {
+                AudioStatusMessage = string.Empty;
+                if (!_suppressSettingsAutoSave)
+                {
+                    _audioService.Play(TactileSoundKind.Toggle);
+                }
+            }
+        }
+
+        partial void OnAudioVolumeChanged(double value)
+        {
+            double clamped = Math.Clamp(value, 0.0, 1.0);
+            PersistSetting(s => s.audio_volume = clamped);
+            if (clamped <= 0.0001)
+            {
+                _audioService.Stop();
+                if (!_suppressSettingsAutoSave)
+                {
+                    AudioStatusMessage = "Volume is 0% (silent).";
+                }
+            }
+            else if (!_suppressSettingsAutoSave && AudioStatusMessage.StartsWith("Volume is 0%", StringComparison.Ordinal))
+            {
+                AudioStatusMessage = string.Empty;
+            }
+        }
+
+        private void PersistToggleSetting(Action<JsonSetting> apply)
+        {
+            if (!_suppressSettingsAutoSave)
+            {
+                _audioService.Play(TactileSoundKind.Toggle);
+            }
+
+            PersistSetting(apply);
+        }
 
         partial void OnSelectedRenderModeChanged(string value)
         {
@@ -1774,7 +2094,32 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task PreviewAudioAsync()
         {
-            await _audioService.PlayPreviewAsync();
+            AudioPlaybackResult result = await _audioService.PlayPreviewAsync();
+            if (result.Succeeded)
+            {
+                AudioStatusMessage = $"Preview chime played at {AudioVolumePercentText}.";
+                return;
+            }
+
+            AudioStatusMessage = string.IsNullOrWhiteSpace(result.DiagnosticMessage)
+                ? "Audio preview did not play."
+                : result.DiagnosticMessage;
+
+            if (result.Status is AudioPlaybackStatus.Unavailable or AudioPlaybackStatus.Failed)
+            {
+                AddToast("Audio Unavailable", AudioStatusMessage, ToastSeverity.Warning);
+            }
+        }
+
+        [RelayCommand]
+        private async Task RestoreAudioDefaultsAsync()
+        {
+            AudioFeedbackEnabled = true;
+            AudioVolume = 0.30;
+            AudioPlaybackResult result = await _audioService.PlayPreviewAsync();
+            AudioStatusMessage = result.Succeeded
+                ? "Restored default audio settings (Enabled · 30%)."
+                : $"Restored defaults (Enabled · 30%). {result.DiagnosticMessage}".Trim();
         }
 
         [RelayCommand]

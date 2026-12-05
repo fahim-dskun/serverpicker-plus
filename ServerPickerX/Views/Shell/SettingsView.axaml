@@ -221,12 +221,19 @@
 
                             <Separator Background="#222222" Height="1" />
 
-                            <Grid ColumnDefinitions="*,180">
+                            <Grid ColumnDefinitions="*,180,46">
                                 <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,18,0">
                                     <TextBlock Text="Glow Intensity" FontSize="13.5" FontWeight="Medium" />
                                     <TextBlock Text="Adjust brightness of spotlight border lighting and selected rims." FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource OledTextSecondaryBrush}" />
                                 </StackPanel>
                                 <Slider Grid.Column="1" Minimum="0.1" Maximum="1.0" Value="{Binding GlowIntensity}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding GlowIntensityPercentText}"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource OledTextPrimaryBrush}" />
                             </Grid>
 
                             <Separator Background="#222222" Height="1" />
@@ -288,13 +295,37 @@
 
                             <Separator Background="#222222" Height="1" />
 
-                            <Grid ColumnDefinitions="*,180,Auto">
+                            <Grid ColumnDefinitions="*,180,46,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,18,0">
                                     <TextBlock Text="Audio Volume" FontSize="13.5" FontWeight="Medium" />
-                                    <TextBlock Text="Recommended 15–20% for subtle feedback." FontSize="11.5" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                    <TextBlock Text="Default 30%. Adjusts in-app playback gain without changing your OS master volume." FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource OledTextSecondaryBrush}" />
                                 </StackPanel>
-                                <Slider Grid.Column="1" Minimum="0.0" Maximum="1.0" Value="{Binding AudioVolume}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                <Button Grid.Column="2" Classes="oled-btn" Content="Preview Sound" Command="{Binding PreviewAudioCommand}" />
+                                <Slider Grid.Column="1" Minimum="0.0" Maximum="1.0" Value="{Binding AudioVolume}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding AudioVolumePercentText}"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,12,0"
+                                           Foreground="{StaticResource OledTextPrimaryBrush}" />
+                                <Button Grid.Column="3" Classes="oled-btn" Content="Preview Sound" Command="{Binding PreviewAudioCommand}" />
+                            </Grid>
+
+                            <Separator Background="#222222" Height="1" />
+
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding AudioStatusMessage}"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,12,0"
+                                           Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                <Button Grid.Column="1"
+                                        Classes="oled-btn"
+                                        Content="Restore Defaults (30%)"
+                                        Command="{Binding RestoreAudioDefaultsCommand}" />
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -484,20 +515,28 @@
                     <TextBlock Text="About ServerPicker+" FontSize="20" FontWeight="SemiBold" />
 
                     <Border Background="{StaticResource OledCardBrush}" BorderBrush="{StaticResource OledBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
-                        <StackPanel Spacing="12">
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="ServerPicker+" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock FontSize="12.5" Foreground="{StaticResource OledTextSecondaryBrush}">
-                                    <Run Text="Version " />
-                                    <Run Text="{Binding AppVersion}" FontWeight="SemiBold" Foreground="#F5F5F5" />
-                                    <Run Text=" · Maintained by " />
-                                    <Run Text="{x:Static constants:AppMetadata.Maintainer}" FontWeight="SemiBold" Foreground="#F5F5F5" />
-                                </TextBlock>
-                                <TextBlock Text="Modified fork based on Server Picker X by FN-FAL113. Licensed under GNU General Public License v3.0 (GPL-3.0)."
-                                           FontSize="12"
-                                           TextWrapping="Wrap"
-                                           Foreground="{StaticResource OledTextSecondaryBrush}" />
-                            </StackPanel>
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Image Grid.Column="0"
+                                       Source="/Assets/branding/logo.png"
+                                       Width="56"
+                                       Height="56"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                                       VerticalAlignment="Top" />
+                                <StackPanel Grid.Column="1" Spacing="4" Margin="16,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="ServerPicker+" FontSize="19" FontWeight="SemiBold" />
+                                    <TextBlock FontSize="12.5" Foreground="{StaticResource OledTextSecondaryBrush}" TextWrapping="Wrap">
+                                        <Run Text="Version " />
+                                        <Run Text="{Binding AppVersion}" FontWeight="SemiBold" Foreground="#F5F5F5" />
+                                        <Run Text=" · Maintained by " />
+                                        <Run Text="{x:Static constants:AppMetadata.Maintainer}" FontWeight="SemiBold" Foreground="#F5F5F5" />
+                                    </TextBlock>
+                                    <TextBlock Text="Modified fork based on Server Picker X by FN-FAL113. Licensed under GNU General Public License v3.0 (GPL-3.0)."
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                </StackPanel>
+                            </Grid>
 
                             <WrapPanel Orientation="Horizontal">
                                 <Button Classes="oled-primary-btn" Margin="0,0,8,8" Content="ServerPicker+ GitHub" Command="{Binding OpenForkRepositoryCommand}" />

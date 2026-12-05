@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using ServerPickerX.Constants;
+using ServerPickerX.Services.Audio;
 using ServerPickerX.Services.DependencyInjection;
 using ServerPickerX.Services.Lifecycle;
 using ServerPickerX.ViewModels;
@@ -161,6 +162,11 @@ namespace ServerPickerX.Views
                 _trayIcon = null;
             }
 
+            if (ServiceLocator.GetService<IAudioFeedbackService>() is IDisposable audioDisposable)
+            {
+                audioDisposable.Dispose();
+            }
+
             ServiceLocator.GetService<IAppLifecycleCoordinator>()?.ReleaseSingleInstance();
         }
 
@@ -211,7 +217,7 @@ namespace ServerPickerX.Views
 
                 try
                 {
-                    using var iconStream = AssetLoader.Open(new Uri("avares://ServerPickerPlus/Assets/favicon.ico"));
+                    using var iconStream = AssetLoader.Open(ResolveTrayIconUri());
                     _trayIcon.Icon = new WindowIcon(iconStream);
                 }
                 catch
@@ -245,6 +251,28 @@ namespace ServerPickerX.Views
             {
                 _trayIcon.ToolTipText = $"{AppMetadata.AppName} · {_shellViewModel.ActiveGameDisplayName} ({_shellViewModel.TotalOwnedRulesAcrossAllGames} blocked)";
             }
+        }
+
+        private static Uri ResolveTrayIconUri()
+        {
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                        @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                    if (key?.GetValue("SystemUsesLightTheme") is int lightTheme && lightTheme == 1)
+                    {
+                        return new Uri("avares://ServerPickerPlus/Assets/branding/tray-light.ico");
+                    }
+                }
+            }
+            catch
+            {
+                // Safe fallback to dark taskbar icon
+            }
+
+            return new Uri("avares://ServerPickerPlus/Assets/branding/tray-dark.ico");
         }
     }
 }

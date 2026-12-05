@@ -113,5 +113,68 @@ namespace ServerPickerX.Tests.Services.Versions
             Assert.Equal(VersionCheckStatus.UpdateAvailable, result.Status);
             Assert.Equal("9.9.0", result.LatestVersion);
         }
+
+        [Fact]
+        public void TryParseSemVer_PrereleaseOrdering_FollowsSemVer2()
+        {
+            Assert.True(VersionService.TryParseSemVer("v0.1.0-alpha.1", out SemanticVersion? a1));
+            Assert.True(VersionService.TryParseSemVer("0.1.0-alpha.2", out SemanticVersion? a2));
+            Assert.True(VersionService.TryParseSemVer("0.1.0-alpha.10", out SemanticVersion? a10));
+            Assert.True(VersionService.TryParseSemVer("0.1.0-beta.1", out SemanticVersion? b1));
+            Assert.True(VersionService.TryParseSemVer("0.1.0", out SemanticVersion? rel));
+
+            Assert.True(a1!.CompareTo(a2) < 0);
+            Assert.True(a2!.CompareTo(a10) < 0);
+            Assert.True(a10!.CompareTo(b1) < 0);
+            Assert.True(b1!.CompareTo(rel) < 0);
+            Assert.Equal("0.1.0-alpha.1", a1.ToString());
+        }
+
+        [Fact]
+        public async Task CheckForUpdatesAsync_NewerPatchRelease_ReturnsUpdateAvailable()
+        {
+            var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("[{\"tag_name\":\"v1.0.1\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.1\"}]", Encoding.UTF8, "application/json")
+            });
+            VersionService service = CreateService(handler, out _);
+
+            VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
+
+            Assert.Equal("1.0.0", result.CurrentVersion);
+            Assert.Equal(VersionCheckStatus.UpdateAvailable, result.Status);
+            Assert.Equal("1.0.1", result.LatestVersion);
+        }
+
+        [Fact]
+        public async Task CheckForUpdatesAsync_SameStableV1Release_ReturnsUpToDate()
+        {
+            var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("[{\"tag_name\":\"v1.0.0\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0\"}]", Encoding.UTF8, "application/json")
+            });
+            VersionService service = CreateService(handler, out _);
+
+            VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
+
+            Assert.Equal("1.0.0", result.CurrentVersion);
+            Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
+            Assert.Equal("1.0.0", result.LatestVersion);
+        }
+
+        [Fact]
+        public async Task CheckForUpdatesAsync_OlderOrPrereleaseOnly_DoesNotRecommendOverV100()
+        {
+            var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("[{\"tag_name\":\"v1.1.0-beta.1\",\"prerelease\":true},{\"tag_name\":\"v0.1.0-alpha.1\",\"prerelease\":true}]", Encoding.UTF8, "application/json")
+            });
+            VersionService service = CreateService(handler, out _);
+
+            VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
+
+            Assert.Equal("1.0.0", result.CurrentVersion);
+            Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
+        }
     }
 }
