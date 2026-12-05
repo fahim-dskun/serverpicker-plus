@@ -29,7 +29,7 @@
   - Confirmed via `%APPDATA%\ServerPickerPlus\logs\server_picker_plus_log.txt` (`Value does not fall within the expected range.` when adding Windows Firewall rules).
   - Caused by pipe (`|`) characters in `FirewallOwnershipService.BuildRuleDescription()` (`SP+|v1|...`), which violates Microsoft's `INetFwRule::put_Description` API specification.
   - Fixed by switching structured metadata to `;` (`SP+;v1;...`) with safe escaping, pre-COM validation in `WindowsFirewallPolicyAdapter`, stricter fail-closed multi-signal ownership parsing, non-empty failure diagnostics naming the log file path, accurate `Unknown` status when inspection fails, and preset apply error checking.
-- **Live Privileged OS Verification**: Pending final sign-off after retesting `ServerPickerPlus-v1.0.0-beta.1-win-x64.zip` in an authorized Windows environment.
+- **Windows Production Hands-On Check (`fahim-dskun`)**: Passed maintainer hands-on testing on Windows after fixing the COM pipe-character defect (`ServerPickerPlus-v1.0.0-beta.1-win-x64.zip`), UI responsiveness, custom artwork, audio feedback, and reduced footprint. Broader hardware, ISP, and multi-environment Windows coverage remains open during this public Beta.
 
 ---
 

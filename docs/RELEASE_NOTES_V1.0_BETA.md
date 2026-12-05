@@ -1,72 +1,67 @@
 # ServerPicker+ V1.0 Beta
 
-- **Release Title**: `ServerPicker+ V1.0 Beta`
-- **Version**: `1.0.0-beta.1`
-- **Git Tag**: `v1.0.0-beta.1`
-- **Release Type**: **Prerelease / Beta**
-- **GitHub Repository Description**: `Take control of your preferred server regions in CS2, Deadlock, Marathon and THE FINALS. Avoid unwanted regions and aim for a better middle ground when playing with friends.`
+Hey everyone!
+
+I've been working on a modernized version of Server Picker X called **ServerPicker+**.
+
+The idea is simple: give players more control over their preferred server regions, especially in games like **CS2** and **Deadlock**, where you can't always choose exactly where matchmaking puts you.
+
+This can be particularly useful when you're playing with friends from different parts of the world and trying to find a better middle ground for everyone.
+
+I've redesigned the interface, improved the preset system, added customizable settings, tactile UI sounds, latency history, network diagnostics, and several other quality-of-life improvements while keeping the application lightweight.
 
 ---
 
-**ServerPicker+ V1.0 Beta is here!**
+### What's new?
 
-ServerPicker+ is a modernized fork of [**Server Picker X**](https://github.com/FN-FAL113/server-picker-x), built for players who want more control over their preferred server regions — especially when playing Counter-Strike 2, Deadlock, or joining friends from different parts of the world.
-
-This first public beta introduces a completely redesigned OLED interface, improved presets, interactive server selection, tactile audio, network diagnostics, recovery tools, and additional quality-of-life improvements.
-
-I'm continuing to test and improve the application, so feedback and bug reports are welcome.
-
-> **Quick reminder:** ServerPicker+ manages access to game relay regions on your PC. It helps guide matchmaking away from unwanted regions, though the game itself still chooses the final match server and blocking too many regions can increase queue times.
-
----
-
-## Key Highlights
-
-- **True OLED Black Redesign & Custom Game Icons**: Pure black `#000000` canvas, custom game artwork cards (`Counter-Strike 2`, `Deadlock`, `Marathon`, `THE FINALS`, `CS2 Perfect World`), cursor-responsive spotlight lighting, and original ServerPicker+ branding.
-- **Easier Custom Presets & Region Pinning**: Allow-list / Block-list presets with live previews, unsaved-change warnings, JSON import/export, pinned favorite regions, latency history sparklines, and steady low-ping recommendations.
-- **Tactile Interface Audio (`30%` Default)**: Real persistent playback across Windows (`winmm` `waveOut`) and Linux (`pw-play`, `paplay`, `aplay`), immediate muting, and **Preview Sound**.
-- **Scoped Firewall Safety & Diagnostics**: Tagged `ServerPickerPlus` outbound rules on Windows (isolated `SERVERPICKER_PLUS` chain on Linux), read-only connection diagnostics, report export, and safe app-scoped recovery that leaves unrelated rules untouched.
+- Completely redesigned OLED black interface.
+- Custom game artwork and interactive lighting effects.
+- Support for CS2, Deadlock, Marathon, and THE FINALS (plus CS2 Perfect World).
+- Improved server selection and presets (including Allow-list / Block-list previews and unsaved-edit prompts).
+- Favorite server regions and latency history.
+- Customizable interface sounds and appearance.
+- Network diagnostics and safe recovery tools (preserving unrelated system/VPN firewall rules).
+- Improved reliability, fail-closed firewall ownership, and clearer error handling.
+- Optimized application resources and dependencies (`1.0.0-beta.1`).
 
 ---
 
-## Fixes in `1.0.0-beta.1`
+### Downloads
 
-- **Fixed `"1 of 1 server rule failed to apply."` on Windows**: Removed prohibited `|` pipe characters from Windows Firewall rule `Description` metadata (`SP+;v1;...`), which had caused `INetFwRule::put_Description` COM `ArgumentException` failures during live blocking.
-- **Hardened Ownership Verification & Error Reporting**: Required full multi-signal ownership consistency (`Name`, `Grouping`, `Description`, `Outbound/Block`, valid IPv4), fail-closed handling for disabled/colliding/ambiguous rules, accurate `Unknown` status when inspection fails, preset error propagation, and clear diagnostics referencing `%APPDATA%\ServerPickerPlus\logs\server_picker_plus_log.txt`.
-- **Hardened Linux Safety & Slimmed Distribution**: Removed unsafe IP-only direct `INPUT` rule deletion on Linux, removed unused inherited packages (`Avalonia.Controls.DataGrid`, `Optris.Icons.Avalonia`), optimized game icons, and enabled single-file assembly compression.
+- **`ServerPickerPlus-v1.0.0-beta.1-win-x64.zip`** — Portable Windows 10/11 (64-bit) build. Extract all files into a folder and run `ServerPickerPlus.exe` (requires Administrator rights to manage its Windows Firewall rules).
+- **`ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz`** — Experimental portable Linux (64-bit) build using an isolated `SERVERPICKER_PLUS` `iptables` chain. Extract all files and launch via `./RunServerPickerPlus.sh`.
+- **`SHA256SUMS.txt`** — SHA-256 verification checksums for both archives.
 
----
-
-## Downloads
-
-- **`ServerPickerPlus-v1.0.0-beta.1-win-x64.zip`** — Portable Windows 10/11 (64-bit) beta build (extract all files together and run `ServerPickerPlus.exe` as Administrator).
-- **`ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz`** — Experimental portable Linux (64-bit) build with `RunServerPickerPlus.sh`, `.desktop` file, and icons *(withheld if critical Linux checks remain pending; Linux source remains open on GitHub)*.
-- **`SHA256SUMS.txt`** — SHA-256 verification checksums.
-
-### A note for Linux users
-
-Linux support is still experimental. The Linux version has been built successfully, but I primarily use Windows and haven't been able to thoroughly test it across different Linux distributions and desktop environments.
-
-If you're a Linux user or developer, feedback, bug reports, and contributions are welcome. If you encounter an issue, feel free to open a GitHub issue or submit a pull request, and I'll look into it.
+> See the **[Getting started guide](https://github.com/fahim-dskun/serverpicker-plus#getting-started)** for full installation instructions and SmartScreen/firewall notes.
 
 ---
 
-## Known Limitations
+### A note about Linux
 
-- **Beta Software & Unsigned Executables**: Portable binaries are unsigned; Windows SmartScreen may warn on first run. Verify files against `SHA256SUMS.txt`.
-- **Platform Requirements**: Live blocking requires Administrator permissions on Windows (`wf.msc` COM) or `sudo` + `iptables` on Linux.
-- **Localizations**: Newer ServerPicker+ interface strings use English when a non-English dictionary doesn't define them.
+I primarily use Windows, so I haven't been able to thoroughly test the Linux version across different distributions and desktop environments.
 
----
-
-## Verification Summary
-
-- **Automated Unit Tests**: **76 passed, 0 failed, 0 skipped** (mocked firewall, ping, settings, audio, diagnostics, recovery, and versioning).
-- **Interactive Preview & Tactile Audio**: Passed maintainer hands-on evaluation in `ServerPickerPlus.Preview`.
-- **Live Windows / Linux Testing**: Refer to [`docs/TESTING.md`](TESTING.md) for current verification scope and open beta evaluation notes.
+Linux support is currently experimental. If you're a Linux user or developer and notice anything that needs improving, feel free to open an issue or contribute to the project. I'll look into the feedback as development continues.
 
 ---
 
-## Credits
+### This is a Beta
 
-Built on [**Server Picker X**](https://github.com/FN-FAL113/server-picker-x) by [**FN-FAL113**](https://github.com/FN-FAL113). Maintained by **fahim-dskun** under **GNU GPL v3.0**.
+This is the first public beta release of ServerPicker+ (`1.0.0-beta.1` / `v1.0.0-beta.1`), and I'm sure there will still be things to improve.
+
+I've tested the application myself on Windows—including fixing the earlier firewall rule description bug and verifying normal operation afterward—but feedback, suggestions, bug reports, and contributions are always welcome.
+
+ServerPicker+ helps manage available server regions on your PC, though the game itself still determines the final matchmaking server.
+
+### Verification Snapshot
+
+- **Maintainer Windows Testing (`fahim-dskun`)**: Hands-on testing on Windows passed after fixing the Windows Firewall pipe-character metadata issue (`"1 of 1 server rule failed to apply."`) and related ownership/state/error fixes.
+- **Automated Unit Tests**: `76 passed, 0 failed, 0 skipped` (mocked Windows/Linux firewall, ping, settings, audio, diagnostics, recovery, and SemVer versioning layers).
+- **Linux Testing**: Built cleanly (`dotnet publish -r linux-x64`) and reviewed at source/unit-test level (`iptables` safety hardening); not yet verified across live Linux desktop distributions.
+
+---
+
+### Credits
+
+A huge thanks to [**FN-FAL113**](https://github.com/FN-FAL113) for creating the original [**Server Picker X**](https://github.com/FN-FAL113/server-picker-x) project, which made ServerPicker+ possible.
+
+ServerPicker+ is an unofficial, independently maintained open-source fork of Server Picker X, licensed under **GNU GPL v3.0** ([`LICENSE`](https://github.com/fahim-dskun/serverpicker-plus/blob/main/LICENSE)) and not affiliated with Valve, Bungie, or Embark Studios.

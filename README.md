@@ -12,7 +12,7 @@
   <br />
   <br />
 
-  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases"><img src="https://img.shields.io/github/v/release/fahim-dskun/serverpicker-plus" alt="Latest Release" /></a>
+  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases"><img src="https://img.shields.io/github/v/release/fahim-dskun/serverpicker-plus?include_prereleases" alt="Latest Beta Release" /></a>
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-181818" alt="Supported Platforms: Windows and Linux" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/fahim-dskun/serverpicker-plus" alt="GPL-3.0 License" /></a>
   <a href=".github/workflows/build-and-test.yml"><img src="https://github.com/fahim-dskun/serverpicker-plus/actions/workflows/build-and-test.yml/badge.svg" alt="Build and Test" /></a>
@@ -33,7 +33,7 @@ Games like Counter-Strike 2 and Deadlock don't always give you the freedom to ch
 
 Built on the original **Server Picker X** by [FN-FAL113](https://github.com/FN-FAL113/server-picker-x), ServerPicker+ introduces a redesigned interface, easier custom presets, interactive server cards, network diagnostics, recovery tools, interface sound feedback, and quality-of-life improvements.
 
-It is free, open-source, and available for supported **Windows** and **Linux** PCs.
+It is free, open-source, and available for **Windows** and **Linux (experimental)** PCs.
 
 > **Important to know up front:** ServerPicker+ works by managing access to game relay regions on your own computer. It **cannot force** a game's matchmaking system to pick one exact server, guarantee lower ping, or promise faster queues—especially if you block too many regions at once.
 
