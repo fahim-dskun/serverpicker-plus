@@ -1,399 +1,280 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
-using ServerPickerX.Comparers;
-using ServerPickerX.Models;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using ServerPickerX.Constants;
+using ServerPickerX.Services.Audio;
 using ServerPickerX.Services.DependencyInjection;
-using ServerPickerX.Services.Localizations;
-using ServerPickerX.Services.Loggers;
-using ServerPickerX.Services.MessageBoxes;
-using ServerPickerX.Services.Servers;
-using ServerPickerX.Services.Versions;
-using ServerPickerX.Settings;
+using ServerPickerX.Services.Lifecycle;
 using ServerPickerX.ViewModels;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace ServerPickerX.Views
 {
     public partial class MainWindow : Window
     {
-        // Singleton instance for accessing the main window on execution lifetime
         public static MainWindow? Instance { get; private set; }
+
+        public static string? InitialPreviewScreen { get; set; }
+        public static string? InitialPreviewGameId { get; set; }
 
         public static bool IsDebugBuild
         {
             get
             {
-                #if DEBUG
-                    return true;
-                #else
-                    return false;
-                #endif
+#if DEBUG
+                return true;
+#else
+                return false;
+#endif
             }
         }
 
-        private ListSortDirection pingSortDirection = ListSortDirection.Ascending;
-        private ListSortDirection packetLossSortDirection = ListSortDirection.Ascending;
-        private bool _suppressPresetSelectionChanged;
-        private PresetModel? _previousPreset;
+        private readonly MainShellViewModel _shellViewModel;
+        private TrayIcon? _trayIcon;
+        private bool _forceBypassClosePrompt;
+        private bool _isClosingFlowActive;
 
-        private readonly ILoggerService _loggerService;
-        private readonly JsonSetting _jsonSetting;
-        private readonly IMessageBoxService _messageBoxService;
-        private readonly IVersionService _versionService;
-        private readonly ILocalizationService _localizationService;
-        private readonly ServerDefinitionProvider _serverDefinitionProvider;
-
-        // Parameterless constructor, allows design previewer to create its own instance since it doesn't support DI
         public MainWindow()
         {
             InitializeComponent();
             Instance = this;
 
-            _loggerService = ServiceLocator.GetRequiredService<ILoggerService>();
-            _jsonSetting = ServiceLocator.GetRequiredService<JsonSetting>();
-            _messageBoxService = ServiceLocator.GetRequiredService<IMessageBoxService>();
-            _versionService = ServiceLocator.GetRequiredService<IVersionService>();
-            _localizationService = ServiceLocator.GetRequiredService<ILocalizationService>();
-            _serverDefinitionProvider = ServiceLocator.GetRequiredService<ServerDefinitionProvider>();
+            _shellViewModel = ServiceLocator.GetRequiredService<MainShellViewModel>();
+            DataContext = _shellViewModel;
+
+            _shellViewModel.RequestTrayMinimize += MinimizeToTray;
+            _shellViewModel.RequestForceApplicationExit += ForceExitApplication;
         }
 
-        // DI constructor, allows inversion of control and unit tests mocking
-        public MainWindow(
-            ILoggerService loggerService,
-            JsonSetting jsonSetting,
-            IMessageBoxService messageBoxService,
-            IVersionService versionService,
-            ILocalizationService localizationService
-            )
+        private async void Window_Loaded(object? sender, RoutedEventArgs e)
         {
-            InitializeComponent();
-            Instance = this;
-
-            _loggerService = loggerService;
-            _messageBoxService = messageBoxService;
-            _versionService = versionService;
-            _jsonSetting = jsonSetting;
-            _localizationService = localizationService;
-            _serverDefinitionProvider = ServiceLocator.GetRequiredService<ServerDefinitionProvider>();
+            SetupTrayIcon();
+            await _shellViewModel.InitializeAsync(InitialPreviewScreen, InitialPreviewGameId);
+            UpdateTrayMenuText();
         }
 
-        private async void Window_Loaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        public void ActivateFromExternalSignal()
         {
-            await InitializeApp();
+            Dispatcher.UIThread.Post(RestoreFromTray);
         }
 
-        private async void GameModeComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+        private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
         {
-            await HandleGameModeChangeAsync();
-        }
-
-        private async void PresetComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-        {
-            PresetModel? previousPreset = e.RemovedItems.Count > 0
-                ? e.RemovedItems[0] as PresetModel
-                : _previousPreset;
-
-            if (_suppressPresetSelectionChanged)
+            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             {
+                BeginMoveDrag(e);
+            }
+        }
+
+        private void MinimizeBtn_Click(object? sender, RoutedEventArgs e)
+            => WindowState = WindowState.Minimized;
+
+        private void MaximizeBtn_Click(object? sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Normal
+                : WindowState.Maximized;
+        }
+
+        private void CloseBtn_Click(object? sender, RoutedEventArgs e)
+            => Close();
+
+        private async void Window_Closing(object? sender, WindowClosingEventArgs e)
+        {
+            if (_forceBypassClosePrompt)
+            {
+                CleanupOnExit();
                 return;
             }
 
-            if (PresetComboBox?.SelectedItem is not PresetModel selectedPreset)
+            if (_isClosingFlowActive)
             {
-                _previousPreset = null;
+                e.Cancel = true;
                 return;
             }
 
-            if (!PresetComboBox.IsDropDownOpen)
+            e.Cancel = true;
+            _isClosingFlowActive = true;
+            try
             {
-                _previousPreset = selectedPreset;
+                bool shouldExit = await _shellViewModel.HandleCloseRequestAsync(forceExit: false);
+                if (shouldExit)
+                {
+                    ForceExitApplication();
+                }
+            }
+            finally
+            {
+                _isClosingFlowActive = false;
+            }
+        }
+
+        private void MinimizeToTray()
+        {
+            if (_trayIcon == null)
+            {
+                // Fallback for Linux environments without system tray support
+                WindowState = WindowState.Minimized;
                 return;
             }
 
-            await HandlePresetChangeAsync(selectedPreset, previousPreset);
+            Hide();
+            UpdateTrayMenuText();
         }
 
-        private async void DataGrid_DoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+        private void RestoreFromTray()
         {
-            var source = e.Source;
-
-            if (source is Border or TextBlock or Image)
+            Show();
+            if (WindowState == WindowState.Minimized)
             {
-                var vm = DataContext as MainWindowViewModel;
-                vm?.PingSelectedServer();
+                WindowState = WindowState.Normal;
+            }
+
+            Activate();
+        }
+
+        private void ForceExitApplication()
+        {
+            _forceBypassClosePrompt = true;
+            CleanupOnExit();
+
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                desktop.Shutdown();
+            }
+            else
+            {
+                Close();
             }
         }
 
-        private void TitleBar_PointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+        private void CleanupOnExit()
         {
-            e.Handled = true;
-            var parentWindow = TopLevel.GetTopLevel(this) as Window;
-            parentWindow?.BeginMoveDrag(e);
-        }
-
-        private async void ClusterUnclusterBtn_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-        {
-            if (DataContext is not MainWindowViewModel vm || !vm.ServerModelsInitialized)
+            if (_trayIcon != null)
             {
-                return;
+                _trayIcon.IsVisible = false;
+                _trayIcon.Dispose();
+                _trayIcon = null;
             }
 
-            await vm.ClusterUnclusterServersAsync();
-            SyncPresetSelection(vm.SelectedPreset);
-            RefreshClusterButtonContent();
-        }
-
-        private async void PresetsBtn_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-        {
-            if (DataContext is not MainWindowViewModel vm)
+            if (ServiceLocator.GetService<IAudioFeedbackService>() is IDisposable audioDisposable)
             {
-                return;
+                audioDisposable.Dispose();
             }
 
-            PresetManagerWindow presetManagementWindow = new(vm)
-            {
-                WindowStartupLocation = WindowStartupLocation.CenterOwner
-            };
-
-            await presetManagementWindow.ShowDialog(this);
-
-            // Reload presets after closing preset manager window
-            vm.LoadPresetPickerItems();
-            SyncPresetSelection(vm.SelectedPreset);
-            RefreshClusterButtonContent();
+            ServiceLocator.GetService<IAppLifecycleCoordinator>()?.ReleaseSingleInstance();
         }
 
-        public async Task InitializeApp()
+        private void SetupTrayIcon()
         {
-            await _jsonSetting.LoadSettingsAsync();
-
-            await SetLanguage();
-
-            await ConfigureControls();
-
-            var vm = ServiceLocator.GetRequiredService<MainWindowViewModel>();
-
-            await vm.LoadServersAsync();
-
-            DataContext = vm;
-
-            if (vm.ServersLoaded)
+            if (App.IsPreviewMode)
             {
-                await SyncServersAsync(vm);
-                vm.LoadPresetPickerItems();
-                await vm.RestoreLastSelectedPresetAsync();
+                return; // Keep preview runs self-contained without registering global OS tray icons
             }
 
-            ConfigurePresetControls(vm);
-            RefreshClusterButtonContent();
+            try
+            {
+                var openItem = new NativeMenuItem("Open ServerPicker+");
+                openItem.Click += (_, _) => RestoreFromTray();
 
-            await _versionService.CheckVersionAsync();
+                var gameStatusItem = new NativeMenuItem($"Game: {_shellViewModel.ActiveGameDisplayName}") { IsEnabled = false };
+                var blockedStatusItem = new NativeMenuItem($"Blocked rules: {_shellViewModel.TotalOwnedRulesAcrossAllGames}") { IsEnabled = false };
+
+                var unblockAllItem = new NativeMenuItem("Unblock all application-managed servers");
+                unblockAllItem.Click += async (_, _) => await _shellViewModel.CleanupStartupRulesCommand.ExecuteAsync(null);
+
+                var exitItem = new NativeMenuItem("Exit");
+                exitItem.Click += async (_, _) =>
+                {
+                    RestoreFromTray();
+                    bool shouldExit = await _shellViewModel.HandleCloseRequestAsync(forceExit: true);
+                    if (shouldExit)
+                    {
+                        ForceExitApplication();
+                    }
+                };
+
+                var menu = new NativeMenu();
+                menu.Items.Add(openItem);
+                menu.Items.Add(new NativeMenuItemSeparator());
+                menu.Items.Add(gameStatusItem);
+                menu.Items.Add(blockedStatusItem);
+                menu.Items.Add(new NativeMenuItemSeparator());
+                menu.Items.Add(unblockAllItem);
+                menu.Items.Add(exitItem);
+
+                _trayIcon = new TrayIcon
+                {
+                    ToolTipText = AppMetadata.AppName,
+                    Menu = menu,
+                    IsVisible = true
+                };
+
+                try
+                {
+                    using var iconStream = AssetLoader.Open(ResolveTrayIconUri());
+                    _trayIcon.Icon = new WindowIcon(iconStream);
+                }
+                catch
+                {
+                }
+
+                _trayIcon.Clicked += (_, _) => RestoreFromTray();
+                _shellViewModel.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName is nameof(MainShellViewModel.ActiveGameDisplayName)
+                        or nameof(MainShellViewModel.TotalOwnedRulesAcrossAllGames))
+                    {
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            gameStatusItem.Header = $"Game: {_shellViewModel.ActiveGameDisplayName}";
+                            blockedStatusItem.Header = $"Blocked rules: {_shellViewModel.TotalOwnedRulesAcrossAllGames}";
+                        });
+                    }
+                };
+            }
+            catch
+            {
+                // Graceful fallback on Linux desktops without SNI / AppIndicator tray support
+                _trayIcon = null;
+            }
         }
 
-        private async Task SetLanguage()
+        private void UpdateTrayMenuText()
         {
-            // Extract language code from enum text
-            var language = _jsonSetting.language.Replace(" ", "").Split("|")[1];
-
-            await _localizationService.SetLanguage(language);
+            if (_trayIcon != null)
+            {
+                _trayIcon.ToolTipText = $"{AppMetadata.AppName} · {_shellViewModel.ActiveGameDisplayName} ({_shellViewModel.TotalOwnedRulesAcrossAllGames} blocked)";
+            }
         }
 
-        private async Task ConfigureControls()
+        private static Uri ResolveTrayIconUri()
         {
             try
             {
-                IReadOnlyList<string> gameModes = _serverDefinitionProvider.GetGameModes();
-
-                if (gameModes.Count == 0)
+                if (OperatingSystem.IsWindows())
                 {
-                    throw new InvalidOperationException("No server definitions were found.");
-                }
-
-                if (!gameModes.Contains(_jsonSetting.game_mode, StringComparer.OrdinalIgnoreCase))
-                {
-                    await _jsonSetting.SetGameModeAsync(gameModes[0]);
-                }
-
-                GameModeComboBox.SelectionChanged -= GameModeComboBox_SelectionChanged;
-                GameModeComboBox.ItemsSource = gameModes;
-                GameModeComboBox.SelectedItem = _jsonSetting.game_mode;
-                GameModeComboBox.SelectionChanged += GameModeComboBox_SelectionChanged;
-            }
-            catch (InvalidOperationException ex)
-            {
-                await _loggerService.LogErrorAsync("An error has occured while setting game mode combo box", ex.Message);
-
-                throw;
-            }
-
-            RefreshClusterButtonContent();
-        }
-
-        private void ConfigurePresetControls(MainWindowViewModel vm)
-        {
-            SyncPresetSelection(vm.SelectedPreset);
-        }
-
-        private async Task SyncServersAsync(MainWindowViewModel vm)
-        {
-            var localRevision = await _jsonSetting.GetRevisionByGameModeAsync();
-
-            var fetchedRevision = vm.GetServerDataService().GetFetchedRevision();
-
-            string appId = _serverDefinitionProvider.GetAppIdByGameMode(_jsonSetting.game_mode);
-            
-            IReadOnlyList<string> affectedGameModes = _serverDefinitionProvider.GetGameModesByAppId(appId);
-            
-            bool hasAffectedPresets = affectedGameModes.Any(
-                    gameMode => _jsonSetting.GetPresetsByGameMode(gameMode).Count > 0
-                );
-
-            // Store the initial revision without a reset when this game has no saved presets yet.
-            if (localRevision == "-1" && !hasAffectedPresets)
-            {
-                await _jsonSetting.SetRevisionByGameModeAsync(fetchedRevision);
-                return;
-            }
-
-            // Skip server unblocking and revision sync if local revision is equal to fetched revision
-            if (localRevision == fetchedRevision)
-            {
-                return;
-            }
-
-            // This only happens on successful load and sync on startup or game switch
-            await _messageBoxService.ShowMessageBoxAsync(
-                    _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
-                    _localizationService.GetLocaleValue("SyncServersUnblockAllDialogue"),
-                    MsBox.Avalonia.Enums.Icon.Setting
-                    );
-
-            // Unblock current game rules while preserving last selected preset
-            bool unblocked = await vm.UnblockAllAsync(shouldClearLastSelectedPreset: false);
-
-            if (!unblocked)
-            {
-                return;
-            }
-
-            await vm.PruneCurrentGamePresetEntriesAsync();
-
-            if (affectedGameModes.Count > 1)
-            {
-                if (!await vm.PruneRelatedGamePresetEntriesAsync())
-                {
-                    return;
+                    using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                        @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                    if (key?.GetValue("SystemUsesLightTheme") is int lightTheme && lightTheme == 1)
+                    {
+                        return new Uri("avares://ServerPickerPlus/Assets/branding/tray-light.ico");
+                    }
                 }
             }
-
-            await _jsonSetting.SetRevisionByGameModeAsync(fetchedRevision);
-        }
-
-        private async Task HandleGameModeChangeAsync()
-        {
-            if (DataContext is not MainWindowViewModel vm || GameModeComboBox?.SelectedItem == null)
+            catch
             {
-                return;
+                // Safe fallback to dark taskbar icon
             }
 
-            bool result = await _messageBoxService.ShowMessageBoxConfirmationAsync(
-                    _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
-                    _localizationService.GetLocaleValue("SwapGameModeUnblockAllConflict"),
-                    MsBox.Avalonia.Enums.Icon.Setting
-                    );
-
-            if (!result)
-            {
-                // Revert back selection without triggering event handler
-                GameModeComboBox.SelectionChanged -= GameModeComboBox_SelectionChanged;
-                GameModeComboBox.SelectedItem = _jsonSetting.game_mode;
-                GameModeComboBox.SelectionChanged += GameModeComboBox_SelectionChanged;
-
-                return;
-            }
-
-            // Clear the currently loaded game rules before changing game mode while preserving last selected preset
-            await vm.UnblockAllAsync(shouldClearLastSelectedPreset: false);
-
-            // Update json setting game mode and serialize it
-            await _jsonSetting.SetGameModeAsync((string)GameModeComboBox.SelectedItem);
-
-            await InitializeApp();
-        }
-
-        private async Task HandlePresetChangeAsync(
-            PresetModel selectedPreset,
-            PresetModel? previousPreset
-            )
-        {
-            if (DataContext is not MainWindowViewModel vm)
-            {
-                return;
-            }
-
-            if (AreSamePresetSelection(selectedPreset, previousPreset))
-            {
-                return;
-            }
-
-            bool presetApplied = await vm.ApplyPresetAsync(selectedPreset);
-
-            if (!presetApplied)
-            {
-                SyncPresetSelection(previousPreset);
-                return;
-            }
-
-            SyncPresetSelection(vm.SelectedPreset);
-            RefreshClusterButtonContent();
-        }
-
-        private void SyncPresetSelection(PresetModel? preset)
-        {
-            _suppressPresetSelectionChanged = true;
-            PresetComboBox.SelectedItem = preset;
-            _suppressPresetSelectionChanged = false;
-            _previousPreset = preset;
-        }
-
-        private static bool AreSamePresetSelection(PresetModel? left, PresetModel? right)
-        {
-            if (left == null || right == null)
-            {
-                return left == null && right == null;
-            }
-
-            return left.Equals(right);
-        }
-
-        private void RefreshClusterButtonContent()
-        {
-            ClusterUnclusterBtn.Content = _localizationService.GetLocaleValue(
-                _jsonSetting.is_clustered ? "UnclusterServers" : "ClusterServers"
-                );
-        }
-
-        private void DataGridPingColumn_HeaderPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-        {
-            pingSortDirection = pingSortDirection == ListSortDirection.Ascending
-                ? ListSortDirection.Descending
-                : ListSortDirection.Ascending;
-
-            ServerList.Columns[3].CustomSortComparer = new PingComparer(pingSortDirection);
-        }
-
-        private void DataGridPacketLossColumn_HeaderPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-        {
-            packetLossSortDirection = packetLossSortDirection == ListSortDirection.Ascending
-                ? ListSortDirection.Descending
-                : ListSortDirection.Ascending;
-
-            ServerList.Columns[4].CustomSortComparer = new PacketLossComparer(packetLossSortDirection);
+            return OperatingSystem.IsWindows()
+                ? new Uri("avares://ServerPickerPlus/Assets/branding/tray-dark.ico")
+                : new Uri("avares://ServerPickerPlus/Assets/branding/tray-dark.png");
         }
     }
 }

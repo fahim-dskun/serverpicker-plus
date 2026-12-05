@@ -13,7 +13,7 @@ namespace ServerPickerX.Services.DependencyInjection
         {
             if (_provider == null)
                 throw new InvalidOperationException("ServiceLocator not initialized");
-        
+
             return _provider!.GetService<T>()!;
         }
 
@@ -21,10 +21,10 @@ namespace ServerPickerX.Services.DependencyInjection
         {
             if (_provider == null)
                 throw new InvalidOperationException("ServiceLocator not initialized");
-        
+
             return _provider!.GetRequiredService<T>()!;
         }
 
-        
+
     }
 }
