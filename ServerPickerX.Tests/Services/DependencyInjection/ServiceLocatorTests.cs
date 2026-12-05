@@ -67,9 +67,9 @@ namespace ServerPickerX.Services.DependencyInjection.Tests
             // Arrange
             var mockProvider = new Mock<IServiceProvider>();
             var mockService = new Mock<IMessageBoxService>();
-            
+
             mockProvider.Setup(p => p.GetService(typeof(IMessageBoxService))).Returns(mockService.Object);
-            
+
             ServiceLocator.Initialize(mockProvider.Object);
 
             // Act

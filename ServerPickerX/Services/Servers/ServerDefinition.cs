@@ -20,5 +20,5 @@ namespace ServerPickerX.Services.Servers
         public List<ServerModel> UnclusteredServers { get; set; } = [];
         public List<ServerModel> ClusteredServers { get; set; } = [];
     }
-        
+
 }

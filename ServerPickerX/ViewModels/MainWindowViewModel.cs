@@ -1,12 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MsBox.Avalonia.Enums;
+using ServerPickerX.Constants;
 using ServerPickerX.Extensions;
 using ServerPickerX.Models;
 using ServerPickerX.Services.DependencyInjection;
 using ServerPickerX.Services.Localizations;
 using ServerPickerX.Services.Loggers;
 using ServerPickerX.Services.MessageBoxes;
+using ServerPickerX.Services.Network;
 using ServerPickerX.Services.Servers;
 using ServerPickerX.Services.SystemFirewalls;
 using ServerPickerX.Settings;
@@ -16,6 +18,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace ServerPickerX.ViewModels
@@ -77,6 +80,9 @@ namespace ServerPickerX.ViewModels
         private readonly IServerDataService _serverDataService;
         private readonly ISystemFirewallService _systemFirewallService;
         private readonly JsonSetting _jsonSetting;
+        private readonly IPingProbeService _pingProbeService;
+        private readonly ServerDefinitionProvider? _serverDefinitionProvider;
+        private CancellationTokenSource? _pingBatchCts;
 
         // Parameterless constructor, allows design previewer to instantiate this class since it doesn't support DI
         public MainWindowViewModel()
@@ -87,6 +93,8 @@ namespace ServerPickerX.ViewModels
             _serverDataService = ServiceLocator.GetRequiredService<IServerDataService>();
             _systemFirewallService = ServiceLocator.GetRequiredService<ISystemFirewallService>();
             _jsonSetting = ServiceLocator.GetRequiredService<JsonSetting>();
+            _pingProbeService = ServiceLocator.GetService<IPingProbeService>() ?? PingProbeService.Shared;
+            _serverDefinitionProvider = ServiceLocator.GetService<ServerDefinitionProvider>();
         }
 
         // DI constructor, allows inversion of control and unit tests mocking
@@ -96,7 +104,9 @@ namespace ServerPickerX.ViewModels
             ILocalizationService localizationService,
             IServerDataService serverDataService,
             ISystemFirewallService systemFirewallService,
-            JsonSetting jsonSetting
+            JsonSetting jsonSetting,
+            IPingProbeService? pingProbeService = null,
+            ServerDefinitionProvider? serverDefinitionProvider = null
             )
         {
             _loggerService = loggerService;
@@ -105,6 +115,8 @@ namespace ServerPickerX.ViewModels
             _serverDataService = serverDataService;
             _systemFirewallService = systemFirewallService;
             _jsonSetting = jsonSetting;
+            _pingProbeService = pingProbeService ?? PingProbeService.Shared;
+            _serverDefinitionProvider = serverDefinitionProvider;
         }
 
         public async Task LoadServersAsync()
@@ -261,17 +273,46 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         public void PingServers(ICollection<ServerModel> serverModels)
         {
+            _ = PingServersAsync(serverModels);
+        }
+
+        public async Task PingServersAsync(ICollection<ServerModel> serverModels)
+        {
             if (serverModels.Count == 0)
             {
                 return;
             }
 
+            CancellationTokenSource nextBatchCts = new();
+            CancellationTokenSource? previousBatchCts = Interlocked.Exchange(ref _pingBatchCts, nextBatchCts);
+            if (previousBatchCts != null)
+            {
+                try
+                {
+                    previousBatchCts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+                finally
+                {
+                    previousBatchCts.Dispose();
+                }
+            }
+
+            List<ServerModel> snapshot = [.. serverModels];
+            CancellationToken batchToken = nextBatchCts.Token;
+
             try
             {
-                foreach (ServerModel serverModel in serverModels)
-                {
-                    serverModel.PingServer();
-                }
+                List<Task> tasks = snapshot
+                    .Select(serverModel => serverModel.PingServerAsync(_pingProbeService, batchToken))
+                    .ToList();
+
+                await Task.WhenAll(tasks);
+            }
+            catch (OperationCanceledException)
+            {
             }
             catch (InvalidOperationException)
             {
@@ -286,7 +327,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
-            SelectedDataGridServerModel.PingServer();
+            _ = SelectedDataGridServerModel.PingServerAsync(_pingProbeService);
         }
 
         [RelayCommand]
@@ -374,12 +415,20 @@ namespace ServerPickerX.ViewModels
                 if (shouldBlock)
                 {
                     await _systemFirewallService.BlockServersAsync(serverModels);
+                    foreach (ServerModel server in serverModels)
+                    {
+                        server.FirewallState = ServerFirewallState.Blocked;
+                    }
 
                     await _loggerService.LogInfoAsync("Servers blocked successfully");
                 }
                 else
                 {
                     await _systemFirewallService.UnblockServersAsync(serverModels);
+                    foreach (ServerModel server in serverModels)
+                    {
+                        server.FirewallState = ServerFirewallState.Unblocked;
+                    }
 
                     await _loggerService.LogInfoAsync("Servers unblocked successfully");
                 }
@@ -389,7 +438,7 @@ namespace ServerPickerX.ViewModels
                     await ClearLastSelectedPresetByGameModeAsync();
                 }
 
-                // Ping servers (parallel/fire-forget operation)
+                // Ping servers (cancellation-safe parallel refresh)
                 PingServers(serverModels);
 
                 return true;
@@ -400,7 +449,7 @@ namespace ServerPickerX.ViewModels
 
                 await _messageBoxService.ShowMessageBoxAsync(
                     "Error",
-                    "Oops! Something went wrong. Please upload the log file to GitHub."
+                    $"Something went wrong while updating firewall rules. Check logs or report an issue at {AppMetadata.IssuesUrl}."
                     );
 
                 return false;

@@ -48,7 +48,8 @@ namespace ServerPickerX.Tests.ViewModels
         public async Task Test_LoadServers_CollectionIsNotEmptyAndIsInitialized()
         {
             // Arrange
-            ServerData serverData = new() {
+            ServerData serverData = new()
+            {
                 ClusteredServers = ServerModelFactory.Create(3),
                 UnclusteredServers = ServerModelFactory.CreateWithCluster(3),
             };
@@ -194,7 +195,8 @@ namespace ServerPickerX.Tests.ViewModels
             await _vm.LoadServersAsync();
 
             _systemFirewallService.Setup(i => i.BlockServersAsync(_vm.ServerModels))
-                .Callback((ObservableCollection<ServerModel> serverModels) => {
+                .Callback((ObservableCollection<ServerModel> serverModels) =>
+                {
                     // Clear model relays to simulate a failed ICMP ping
                     foreach (var server in serverModels)
                     {
@@ -229,7 +231,7 @@ namespace ServerPickerX.Tests.ViewModels
 
             // Assert
             // Verify method is not invoked
-            _systemFirewallService.Verify(i => i.BlockServersAsync(It.IsAny<ObservableCollection<ServerModel>>()), Times.Never); 
+            _systemFirewallService.Verify(i => i.BlockServersAsync(It.IsAny<ObservableCollection<ServerModel>>()), Times.Never);
             Assert.False(result);
         }
 
@@ -253,7 +255,8 @@ namespace ServerPickerX.Tests.ViewModels
             ObservableCollection<ServerModel> selectedServers = [_vm.ServerModels[0], _vm.ServerModels[2]];
 
             _systemFirewallService.Setup(i => i.BlockServersAsync(selectedServers))
-                .Callback((ObservableCollection<ServerModel> serverModels) => {
+                .Callback((ObservableCollection<ServerModel> serverModels) =>
+                {
                     // Clear model relays to simulate a failed ICMP ping
                     foreach (var server in serverModels)
                     {
@@ -273,7 +276,8 @@ namespace ServerPickerX.Tests.ViewModels
                 if (item.index is 0 or 2)
                 {
                     Assert.Equal("❌", item.value.Status);
-                } else
+                }
+                else
                 {
                     Assert.Equal("✅", item.value.Status);
                 }
@@ -378,11 +382,11 @@ namespace ServerPickerX.Tests.ViewModels
             // Assert
             // Verify method is not invoked
             _systemFirewallService.Verify(i => i.UnblockServersAsync(It.IsAny<ObservableCollection<ServerModel>>()), Times.Never);
-            _messageBoxService.Verify(i => 
+            _messageBoxService.Verify(i =>
                 i.ShowMessageBoxAsync(
                     _localizationService.Object.GetLocaleValue("MessageBoxInfoTitle"),
                     _localizationService.Object.GetLocaleValue("SelectOneServerToUnblockDialogue")
-                ), 
+                ),
                 Times.Once()
             );
             Assert.False(result);
@@ -401,12 +405,12 @@ namespace ServerPickerX.Tests.ViewModels
 
             // Assert
             Assert.False(result);
-            _messageBoxService.Verify(i => 
+            _messageBoxService.Verify(i =>
                 i.ShowMessageBoxAsync(
                     _localizationService.Object.GetLocaleValue("MessageBoxInfoTitle"),
                     _localizationService.Object.GetLocaleValue("PendingOperationDialogue"),
                     Icon.Setting
-                ), 
+                ),
                 Times.Once()
             );
         }
@@ -442,7 +446,7 @@ namespace ServerPickerX.Tests.ViewModels
                 ClusteredServers = ServerModelFactory.Create(3),
                 UnclusteredServers = ServerModelFactory.CreateWithCluster(3),
             };
-            ObservableCollection<ServerModel> serverModels = new (serverData.ClusteredServers);
+            ObservableCollection<ServerModel> serverModels = new(serverData.ClusteredServers);
 
             _systemFirewallService.Setup(i => i.UnblockServersAsync(serverModels)).Returns(Task.CompletedTask);
 

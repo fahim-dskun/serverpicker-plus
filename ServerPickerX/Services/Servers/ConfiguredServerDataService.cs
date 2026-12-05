@@ -43,7 +43,7 @@ namespace ServerPickerX.Services.Servers
                 }
 
                 string revision = mainJson["revision"]!.ToString();
-                
+
                 _serverData.Revision = revision;
 
                 ProcessServers(mainJson, _serverData);
