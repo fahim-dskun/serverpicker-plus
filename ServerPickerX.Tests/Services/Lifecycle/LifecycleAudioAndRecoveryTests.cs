@@ -156,18 +156,129 @@ namespace ServerPickerX.Tests.Services.Lifecycle
         }
 
         [Fact]
-        public void AudioFeedbackService_SynthesizesValidWavHeader()
+        public void AudioFeedbackService_SynthesizesValidWavHeader_ForAllCues_AndScalesAmplitude()
         {
-            byte[] wav = AudioFeedbackService.SynthesizeWav(TactileSoundKind.Confirm, 0.18);
-            Assert.True(wav.Length > 44);
-            Assert.Equal((byte)'R', wav[0]);
-            Assert.Equal((byte)'I', wav[1]);
-            Assert.Equal((byte)'F', wav[2]);
-            Assert.Equal((byte)'F', wav[3]);
-            Assert.Equal((byte)'W', wav[8]);
-            Assert.Equal((byte)'A', wav[9]);
-            Assert.Equal((byte)'V', wav[10]);
-            Assert.Equal((byte)'E', wav[11]);
+            foreach (TactileSoundKind kind in Enum.GetValues<TactileSoundKind>())
+            {
+                byte[] wav = AudioFeedbackService.SynthesizeWav(kind, 0.30);
+                Assert.True(wav.Length > 44);
+                Assert.True(AudioFeedbackService.TryParsePcmWav(wav, out short ch, out int rate, out short bits, out int offset, out int len));
+                Assert.Equal((short)1, ch);
+                Assert.Equal(44100, rate);
+                Assert.Equal((short)16, bits);
+                Assert.Equal(44, offset);
+                Assert.True(len > 0);
+            }
+
+            static short MaxPeak(byte[] wav)
+            {
+                short peak = 0;
+                for (int i = 44; i + 1 < wav.Length; i += 2)
+                {
+                    short sample = Math.Abs(BitConverter.ToInt16(wav, i));
+                    if (sample > peak) peak = sample;
+                }
+
+                return peak;
+            }
+
+            short zeroPeak = MaxPeak(AudioFeedbackService.SynthesizeWav(TactileSoundKind.Confirm, 0.0));
+            short quietPeak = MaxPeak(AudioFeedbackService.SynthesizeWav(TactileSoundKind.Confirm, 0.15));
+            short defaultPeak = MaxPeak(AudioFeedbackService.SynthesizeWav(TactileSoundKind.Confirm, 0.30));
+            short loudPeak = MaxPeak(AudioFeedbackService.SynthesizeWav(TactileSoundKind.Confirm, 0.90));
+            short clampedPeak = MaxPeak(AudioFeedbackService.SynthesizeWav(TactileSoundKind.Confirm, 4.0));
+            short maxScalePeak = MaxPeak(AudioFeedbackService.SynthesizeWav(TactileSoundKind.Confirm, 1.0));
+
+            Assert.Equal(0, zeroPeak);
+            Assert.True(quietPeak > 500);
+            Assert.True(defaultPeak > quietPeak);
+            Assert.True(loudPeak > defaultPeak);
+            Assert.Equal(maxScalePeak, clampedPeak);
+        }
+
+        [Fact]
+        public async Task AudioFeedbackService_BackendInvocation_RateLimit_Mute_FailureLogging_AndLifetime()
+        {
+            var settings = new JsonSetting(Path.Combine(_tempDir, "audio-settings.json"));
+            Assert.True(settings.audio_feedback_enabled);
+            Assert.Equal(0.30, settings.audio_volume, 3);
+
+            var logger = new Mock<ILoggerService>();
+            var backend = new Mock<IAudioPlaybackBackend>();
+            string diag = string.Empty;
+            backend.Setup(b => b.IsAvailable(out diag)).Returns(true);
+            backend.Setup(b => b.PlayWavAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new AudioPlaybackResult(AudioPlaybackStatus.Played));
+
+            var service = new AudioFeedbackService(settings, logger.Object, backend.Object);
+            Assert.True(service.IsAudioAvailable);
+
+            // Rapid burst of same sound is rate-limited
+            service.Play(TactileSoundKind.ButtonClick);
+            service.Play(TactileSoundKind.ButtonClick);
+            service.Play(TactileSoundKind.ButtonClick);
+            await Task.Delay(50);
+            backend.Verify(b => b.PlayWavAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Once);
+
+            // Preview plays when enabled and volume > 0
+            AudioPlaybackResult previewOk = await service.PlayPreviewAsync();
+            Assert.True(previewOk.Succeeded);
+
+            // Zero volume suppresses both Play and Preview cleanly
+            settings.audio_volume = 0.0;
+            AudioPlaybackResult zeroRes = await service.PlayPreviewAsync();
+            Assert.Equal(AudioPlaybackStatus.ZeroVolume, zeroRes.Status);
+            service.Play(TactileSoundKind.Confirm);
+            await Task.Delay(30);
+            backend.Verify(b => b.PlayWavAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+
+            // Disabled suppresses both Play and Preview cleanly
+            settings.audio_volume = 0.30;
+            settings.audio_feedback_enabled = false;
+            AudioPlaybackResult mutedRes = await service.PlayPreviewAsync();
+            Assert.Equal(AudioPlaybackStatus.MutedOrDisabled, mutedRes.Status);
+            service.Play(TactileSoundKind.Confirm);
+            await Task.Delay(30);
+            backend.Verify(b => b.PlayWavAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+
+            // Backend unavailability / failure logs without flooding & reports honest status
+            settings.audio_feedback_enabled = true;
+            string unavailMsg = "No audio endpoint";
+            backend.Setup(b => b.IsAvailable(out unavailMsg)).Returns(false);
+            AudioPlaybackResult fail1 = await service.PlayPreviewAsync();
+            AudioPlaybackResult fail2 = await service.PlayPreviewAsync();
+            Assert.Equal(AudioPlaybackStatus.Unavailable, fail1.Status);
+            Assert.Equal(AudioPlaybackStatus.Unavailable, fail2.Status);
+            Assert.Equal(unavailMsg, service.LastDiagnosticMessage);
+            logger.Verify(l => l.LogWarningAsync(It.Is<string>(m => m.Contains(unavailMsg))), Times.Once);
+
+            // Stop and Dispose propagate to backend cleanly
+            service.Stop();
+            backend.Verify(b => b.Stop(), Times.Once);
+            service.Dispose();
+            backend.Verify(b => b.Dispose(), Times.Once);
+        }
+
+        [Fact]
+        public async Task AudioPreferences_PersistAcrossReload_AndPreserveExplicitUserValues()
+        {
+            string settingsPath = Path.Combine(_tempDir, "audio-persist.json");
+            var settings1 = new JsonSetting(settingsPath)
+            {
+                audio_feedback_enabled = false,
+                audio_volume = 0.0
+            };
+            await settings1.SaveSettingsAsync();
+
+            var settings2 = new JsonSetting(settingsPath);
+            await settings2.LoadSettingsAsync();
+
+            Assert.False(settings2.audio_feedback_enabled);
+            Assert.Equal(0.0, settings2.audio_volume, 4);
+
+            settings2.ResetToDefaults();
+            Assert.True(settings2.audio_feedback_enabled);
+            Assert.Equal(0.30, settings2.audio_volume, 3);
         }
 
         [Fact]

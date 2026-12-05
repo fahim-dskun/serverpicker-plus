@@ -59,7 +59,7 @@ namespace ServerPickerX.Settings
 
         // Tactile Audio Preferences
         public virtual bool audio_feedback_enabled { get; set; } = true;
-        public virtual double audio_volume { get; set; } = 0.18;
+        public virtual double audio_volume { get; set; } = 0.30;
 
         public virtual Dictionary<string, List<string>> pinned_server_keys { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -246,7 +246,7 @@ namespace ServerPickerX.Settings
             reduced_motion = false;
             game_accent_lighting_enabled = false;
             audio_feedback_enabled = true;
-            audio_volume = 0.18;
+            audio_volume = 0.30;
             pinned_server_keys = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             list_density = "Comfortable";
             has_seen_tray_notice = false;
@@ -330,7 +330,7 @@ namespace ServerPickerX.Settings
             game_accent_lighting_enabled = localSettings.game_accent_lighting_enabled;
 
             audio_feedback_enabled = localSettings.audio_feedback_enabled;
-            audio_volume = Math.Clamp(localSettings.audio_volume <= 0 && localSettings.schema_version < 2 ? 0.18 : localSettings.audio_volume, 0.0, 1.0);
+            audio_volume = Math.Clamp(localSettings.audio_volume <= 0 && localSettings.schema_version < 2 ? 0.30 : localSettings.audio_volume, 0.0, 1.0);
             pinned_server_keys = localSettings.pinned_server_keys != null
                 ? new Dictionary<string, List<string>>(localSettings.pinned_server_keys, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);

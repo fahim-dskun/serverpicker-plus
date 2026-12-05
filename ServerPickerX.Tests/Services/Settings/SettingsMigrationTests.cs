@@ -51,7 +51,8 @@ namespace ServerPickerX.Tests.Services.Settings
             Assert.True(settings.warn_before_exit_with_blocked_servers);
             Assert.True(settings.glow_effects_enabled);
             Assert.True(settings.audio_feedback_enabled);
-            Assert.InRange(settings.audio_volume, 0.15, 0.20);
+            Assert.InRange(settings.audio_volume, 0.25, 0.35);
+            Assert.Equal(0.30, settings.audio_volume, 2);
         }
 
         [Fact]

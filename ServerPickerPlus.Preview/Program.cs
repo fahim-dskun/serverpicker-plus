@@ -100,7 +100,11 @@ namespace ServerPickerPlus.Preview
                 services.AddSingleton<IPingProbeService, FakePreviewPingService>();
                 services.AddSingleton<INetworkDiagnosticsService>(_ => new MockNetworkDiagnosticsService(mockFirewall));
                 services.AddSingleton<INetworkRepairService>(_ => new MockNetworkRepairService(mockFirewall));
-                services.AddSingleton<IAudioFeedbackService, NoOpAudioFeedbackService>();
+                // Keep real interactive audio playback in preview; silence only unattended screenshot capture
+                if (!string.IsNullOrWhiteSpace(captureDir))
+                {
+                    services.AddSingleton<IAudioFeedbackService, NoOpAudioFeedbackService>();
+                }
             };
 
             try
@@ -269,7 +273,7 @@ namespace ServerPickerPlus.Preview
                         vm.FilteredServers[1].IsSelected = true;
                         vm.FilteredServers[2].IsSelected = true;
                     }
-                    vm.AddToast("Selection Updated", "3 servers selected for Counter-Strike 2.", ToastSeverity.Info);
+                    vm.AddToast("Preset Synced", "Firewall state synchronized for Counter-Strike 2.", ToastSeverity.Info);
                 });
                 await CaptureAsync("05_dashboard_multi_selected.png");
 
@@ -312,10 +316,14 @@ namespace ServerPickerPlus.Preview
                 await Task.Delay(250);
                 await CaptureAsync("10_network_diagnostics.png");
 
-                // 9. Recovery + Activity Log
+                // 9. Recovery + Activity Log + About
                 await vm.SelectSettingsCategoryCommand.ExecuteAsync(SettingsCategory.Recovery);
                 await Task.Delay(200);
                 await CaptureAsync("11_recovery.png");
+
+                await vm.SelectSettingsCategoryCommand.ExecuteAsync(SettingsCategory.About);
+                await Task.Delay(150);
+                await CaptureAsync("15_settings_about.png");
 
                 // 10. Exit Warning Dialog
                 await Dispatcher.UIThread.InvokeAsync(() =>
