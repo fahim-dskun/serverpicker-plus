@@ -1,15 +1,16 @@
+using ServerPickerX.Constants;
+using ServerPickerX.Services.Localizations;
+using ServerPickerX.Services.Loggers;
+using ServerPickerX.Services.MessageBoxes;
 using ServerPickerX.Settings;
-using ServerPickerX.Helpers;
 using ServerPickerX.Views;
 using System;
-using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
-using ServerPickerX.Services.MessageBoxes;
-using ServerPickerX.Services.Loggers;
-using ServerPickerX.Services.Localizations;
 
 namespace ServerPickerX.Services.Versions
 {
@@ -26,8 +27,7 @@ namespace ServerPickerX.Services.Versions
             IMessageBoxService messageBoxService,
             ILocalizationService localizationService,
             HttpClient httpClient,
-            JsonSetting jsonSettings
-            )
+            JsonSetting jsonSettings)
         {
             _logger = logger;
             _messageBoxService = messageBoxService;
@@ -38,54 +38,175 @@ namespace ServerPickerX.Services.Versions
 
         public async Task CheckVersionAsync()
         {
-            if (MainWindow.IsDebugBuild || !_jsonSettings.version_check_on_startup)
+            VersionCheckResult result = await CheckForUpdatesAsync(isManual: false);
+            if (result.Status == VersionCheckStatus.UpdateAvailable)
             {
-                return;
+                await _messageBoxService.ShowMessageBoxWithLinkAsync(
+                    _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
+                    _localizationService.GetLocaleValue("NewVersionDialogue"),
+                    result.ReleaseUrl);
             }
+        }
 
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", "server-picker-x");
+        public async Task<VersionCheckResult> CheckForUpdatesAsync(bool isManual = false, CancellationToken cancellationToken = default)
+        {
+            string currentVersion = GetCurrentAssemblyVersion();
+
+            if (!isManual && (MainWindow.IsDebugBuild || !_jsonSettings.version_check_on_startup))
+            {
+                return new VersionCheckResult
+                {
+                    Status = VersionCheckStatus.Skipped,
+                    CurrentVersion = currentVersion,
+                    Message = "Startup update check skipped."
+                };
+            }
 
             try
             {
-                var res = await _httpClient.GetStreamAsync("https://api.github.com/repositories/1141835010/releases");
+                using var request = new HttpRequestMessage(HttpMethod.Get, AppMetadata.ReleasesApiUrl);
+                request.Headers.UserAgent.ParseAdd(AppMetadata.UserAgent);
+                request.Headers.Accept.ParseAdd("application/vnd.github+json");
 
-                if (res == null)
+                using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+
+                if (response.StatusCode == HttpStatusCode.NotFound)
                 {
-                    throw new Exception(
-                        "Failed to check for newer app version!" + Environment.NewLine + Environment.NewLine +
-                        "- Verify your internet connection or firewall are working and enabled" + Environment.NewLine +
-                        "- Make sure to run the app as admin or with sudo level execution"
-                    );
+                    await _logger.LogInfoAsync("Version check: no published releases found on GitHub.");
+                    return new VersionCheckResult
+                    {
+                        Status = VersionCheckStatus.NoReleasesFound,
+                        CurrentVersion = currentVersion,
+                        ReleaseUrl = AppMetadata.ReleasesUrl,
+                        Message = "No published releases are available yet."
+                    };
                 }
 
-                var jsonArray = (JsonArray?)await JsonArray.ParseAsync(res);
-
-                if (jsonArray?[0]?["tag_name"] == null)
+                if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
                 {
-                    return;
+                    await _logger.LogWarningAsync($"Version check rate-limited ({(int)response.StatusCode}).");
+                    return new VersionCheckResult
+                    {
+                        Status = VersionCheckStatus.RateLimited,
+                        CurrentVersion = currentVersion,
+                        ReleaseUrl = AppMetadata.ReleasesUrl,
+                        Message = "GitHub API rate limit reached. Try again later."
+                    };
                 }
 
-                string assemblyVersion = Assembly.GetEntryAssembly()!.GetName()!.Version!.ToString(3);
-
-                // version is up to date
-                if (assemblyVersion == jsonArray[0]!["tag_name"]!.ToString().Split("v")[1])
+                if (!response.IsSuccessStatusCode)
                 {
-                    return;
+                    await _logger.LogWarningAsync($"Version check failed with HTTP {(int)response.StatusCode}.");
+                    return new VersionCheckResult
+                    {
+                        Status = VersionCheckStatus.NetworkError,
+                        CurrentVersion = currentVersion,
+                        ReleaseUrl = AppMetadata.ReleasesUrl,
+                        Message = $"Unable to check updates (HTTP {(int)response.StatusCode})."
+                    };
                 }
 
-                // prompt user to visit gh releases page for newer version
-                await _messageBoxService.ShowMessageBoxWithLinkAsync(
-                        _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
-                        _localizationService.GetLocaleValue("NewVersionDialogue"),
-                        "https://github.com/FN-FAL113/server-picker-x/releases"
-                    );
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                JsonNode? parsedNode = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken);
+
+                if (parsedNode is not JsonArray jsonArray || jsonArray.Count == 0)
+                {
+                    return new VersionCheckResult
+                    {
+                        Status = VersionCheckStatus.NoReleasesFound,
+                        CurrentVersion = currentVersion,
+                        ReleaseUrl = AppMetadata.ReleasesUrl,
+                        Message = "No releases published yet."
+                    };
+                }
+
+                string? rawTag = jsonArray[0]?["tag_name"]?.ToString();
+                string releaseUrl = jsonArray[0]?["html_url"]?.ToString() ?? AppMetadata.ReleasesUrl;
+
+                if (!TryParseSemanticVersion(rawTag, out Version? latestVersion) || latestVersion == null)
+                {
+                    await _logger.LogWarningAsync($"Version check encountered invalid release tag: '{rawTag ?? "null"}'.");
+                    return new VersionCheckResult
+                    {
+                        Status = VersionCheckStatus.InvalidReleaseTag,
+                        CurrentVersion = currentVersion,
+                        LatestVersion = rawTag ?? string.Empty,
+                        ReleaseUrl = releaseUrl,
+                        Message = "Latest release tag could not be parsed."
+                    };
+                }
+
+                Version currentParsed = TryParseSemanticVersion(currentVersion, out Version? parsedCurrent) && parsedCurrent != null
+                    ? parsedCurrent
+                    : new Version(2, 0, 0);
+
+                if (latestVersion > currentParsed)
+                {
+                    return new VersionCheckResult
+                    {
+                        Status = VersionCheckStatus.UpdateAvailable,
+                        CurrentVersion = currentVersion,
+                        LatestVersion = latestVersion.ToString(3),
+                        ReleaseUrl = releaseUrl,
+                        Message = $"Version {latestVersion.ToString(3)} is available."
+                    };
+                }
+
+                return new VersionCheckResult
+                {
+                    Status = VersionCheckStatus.UpToDate,
+                    CurrentVersion = currentVersion,
+                    LatestVersion = latestVersion.ToString(3),
+                    ReleaseUrl = releaseUrl,
+                    Message = $"ServerPicker+ {currentVersion} is up to date."
+                };
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
-                await _logger.LogErrorAsync("Failed to check version", ex.Message);
-
-                await _messageBoxService.ShowMessageBoxAsync("Error", ex.Message);
+                await _logger.LogWarningAsync($"Version check skipped due to error: {ex.Message}");
+                return new VersionCheckResult
+                {
+                    Status = VersionCheckStatus.NetworkError,
+                    CurrentVersion = currentVersion,
+                    ReleaseUrl = AppMetadata.ReleasesUrl,
+                    Message = "Could not reach GitHub releases (offline or network unavailable)."
+                };
             }
+        }
+
+        public static bool TryParseSemanticVersion(string? rawTag, out Version? version)
+        {
+            version = null;
+            if (string.IsNullOrWhiteSpace(rawTag))
+            {
+                return false;
+            }
+
+            string normalized = rawTag.Trim().TrimStart('v', 'V');
+            int metadataIdx = normalized.IndexOfAny(['-', '+']);
+            if (metadataIdx > 0)
+            {
+                normalized = normalized[..metadataIdx];
+            }
+
+            if (!Version.TryParse(normalized, out Version? parsed))
+            {
+                return false;
+            }
+
+            int build = parsed.Build >= 0 ? parsed.Build : 0;
+            version = new Version(parsed.Major, parsed.Minor, build);
+            return true;
+        }
+
+        public static string GetCurrentAssemblyVersion()
+        {
+            Version? version = typeof(VersionService).Assembly.GetName().Version;
+            return version != null ? version.ToString(3) : "2.0.0";
         }
     }
 }

@@ -1,94 +1,106 @@
-# Server Picker X
+# ServerPicker+
+
 <div align="center">
 
-  <a href="https://api.github.com/repositories/1141835010/releases"><img src="https://img.shields.io/github/downloads/FN-FAL113/server-picker-x/total.svg"/></a>
-  <img src="https://img.shields.io/github/license/FN-FAL113/server-picker-x"/>
-  <img src="https://img.shields.io/github/v/release/FN-FAL113/server-picker-x"/>
-  <img src="https://img.shields.io/github/stars/FN-FAL113/server-picker-x"/>
+  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases"><img src="https://img.shields.io/github/downloads/fahim-dskun/serverpicker-plus/total.svg"/></a>
+  <img src="https://img.shields.io/github/license/fahim-dskun/serverpicker-plus"/>
+  <img src="https://img.shields.io/github/v/release/fahim-dskun/serverpicker-plus"/>
+  <img src="https://img.shields.io/github/stars/fahim-dskun/serverpicker-plus"/>
 
 </div>
 
-Lightweight server picker for CS2 and Deadlock with cross-platform support for **Windows** and **Linux**. A rewrite of my CS2 Server Picker into a modern MVVM pattern and service-based application. Designed to control connections by blocking or unblocking servers according to their location.
+A minimalist, True OLED Black cross-platform desktop utility for managing Steam Datagram Relay (SDR) game server access on **Windows 10/11** and **Linux**.
 
-## ⬇️ Download
-### [Releases](https://github.com/FN-FAL113/server-picker-x/releases)
+**ServerPicker+** is a modernized fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, maintained by `fahim-dskun` and licensed under **GNU GPL v3**.
 
-## 📷 Screenshot
-![ServerPickerX](https://github.com/user-attachments/assets/21a3a513-9dce-461b-a174-becddcb57f4a)
-<details>
-  <summary>Windows Short Demo</summary>
-  
-  ![Windows Short Demo Video](https://github.com/FN-FAL113/server-picker-x/blob/chore/readme-assets/readme_assets/ServerPickerX-Windows.gif)
-</details>
-<details>
-  <summary>Linux Arch Short Demo</summary>
-  
-  ![Linux Arch Short Demo Video](https://github.com/FN-FAL113/server-picker-x/blob/chore/readme-assets/readme_assets/ServerPickerX-Linux-Arch.gif)
-</details>
+---
 
-## ❔ FAQ
-**1. How it works, will I get banned?!**
- - The app does not modify any game or system files, I can assure you are safe from being banned when using the app as long as you **do not download from untrusted sources**. It will add necessary firewall policies to block game server relay ip addresses from being accessed by your network thus skipping them in-game when finding a match.
+## Supported Games
 
-**2. Not being routed to lowest ping server or not working on your location?**
-  - Due to the fact that we can only access and block **_IP relay addresses_** from valve's network points around the world rather than the game's actual server IP addresses directly, which are **_not exposed_** publicly, either your connection got relayed to the nearest available server due to **_how Steam Datagram relay works_** or **_your location might be a factor_**. 
-- Re-routing can also happen anytime, even mid-game. One of the best ways to test it out is to block low-ping servers and leave out high-ping servers that are far from your current region. If your ping is high in-game, then you are being routed properly, and the blocked IP relays are not able to re-route you to a nearby server. I was able to test this out properly way back.
-- Some solutions that might help out but are not guaranteed: turning off any vpn, uninstalling third-party antivirus.
-- ISP-related issues, such as bad routing or high ping, are out of scope and control since the app only adds firewall entries. Please contact your ISP instead.
+- **Counter-Strike 2** (`cs2`, App ID `730`)
+- **Counter-Strike 2 (Perfect World)** (`cs2_perfect_world`, App ID `730`)
+- **Deadlock** (`deadlock`, App ID `1422450`)
+- **Marathon** (`marathon`, App ID `3065800`)
+- **THE FINALS** (`the_finals`, App ID `2073850`)
 
-**3. Why it requires admin/sudo permission on execution?<br>**
-  - This is due to how Windows or Linux requires elevated execution when adding the necessary firewall policies. If the app is running in normal mode, it will not be able to do its operations and will throw errors.
+---
 
-**4. Windows smartscreen detected unrecognized app/publisher<br>**
-  - The app requires a registered publisher which costs a lot of money. Rest assured the app is safe and you can compile it yourself. Again, do not download from untrusted sources.
+## Key Features
 
-![image](https://github.com/FN-FAL113/csgo-server-picker/assets/88238718/fe0af8a8-4195-457e-bbbf-3a772e7f646c)
+- **True OLED Black Identity**: Pure `#000000` canvas, restrained `#080808`–`#202020` tonal hierarchy, crisp hairline borders, `Inter` typography, and localized cursor-responsive `SpotlightBorder` perimeter lighting.
+- **Application-Scoped Firewall Ownership**:
+  - Uses explicit `ServerPickerPlus` rule naming, grouping, and metadata on Windows Firewall (`INetFwPolicy2`) and a dedicated `SERVERPICKER_PLUS` `iptables` chain on Linux.
+  - Never runs system-wide firewall resets (`netsh advfirewall reset` or `iptables -F`). Unrelated firewall rules, VPN policies, and organizational rules remain untouched.
+  - Conservative detection and optional cleanup for legacy `server_picker_x_` rules.
+  - Separates actual firewall rule state from ICMP latency and packet-loss measurements.
+- **Streamlined Presets**: Create Allow-list or Block-list presets with live previews, duplicate, rename, search, edit, JSON import/export, and optional restore on startup.
+- **Lifecycle, System Tray & Single-Instance Protection**: Native system tray icon (with Linux fallback), configurable close behavior (`Exit` vs. `Minimize to Tray`), exit warning with active rules, and startup leftover-rule detection.
+- **Tactile Interface Audio**: Subtle, volume-controlled synthesized UI feedback (18% default volume, rate-limited, disableable).
+- **Network Diagnostics, Safe Repair & Complete Recovery**: Read-only connectivity/DNS/gateway/Steam API/VPN conflict diagnostics, report export, DNS cache flush, official OS network troubleshooter/reset launchers, and verified **Reset ServerPicker+** recovery with automatic backups.
+- **Atomic Per-User Settings & Migration**: Stores configuration safely in `%AppData%\ServerPickerPlus\settings.json` (Windows) or `$XDG_CONFIG_HOME/ServerPickerPlus/settings.json` (Linux) with automatic migration from legacy `./settings.json`.
 
-**5. I'm receiving frequent timeouts when a match is being confirmed<br>**
-  - You may have blocked too many servers, for optimal searching and relaying block only the necessary server relays.
+---
 
-## 🐛 Troubleshooting
-| Problem | Cause | Fix |
-|---------|---------------|-----|
-| Firewall rules not applied or app won't open | App not run as admin or not in sudo env | - For windows: Run the app in administrator mode <br/> - For Linux: Add execute permission for the bash script `chmod +x RunServerPickerX.sh` and execute the app `./RunServerPickerX.sh`,  |
-| No servers appear | Internet blocked / API unreachable | Check your network and try again. |
-| Ping shows ❌ for all | Server IPs are blocked or unreachable | Ensure you’re connected to the internet and that no other firewall is interfering. |
+## Downloads & Releases
 
-If you encounter a bug, open an issue on GitHub and include:
-* Operating System
-* Steps to reproduce
-* Any info/error logs (the app writes them to `server_picker_x_log.txt`)
-> ⚠️ The first time you run the app it will create a settings.json file in the current directory. Do not edit this file manually; use the Settings UI instead.
+Download packaged builds from the fork's releases page:
+- **[ServerPicker+ Releases](https://github.com/fahim-dskun/serverpicker-plus/releases)**
 
-## 🛠️ Building from Source
-#### Clone the repo
+---
+
+## Building from Source
+
+```bash
+git clone https://github.com/fahim-dskun/serverpicker-plus.git
+cd serverpicker-plus
+
+# Restore & Debug Build
+dotnet restore ServerPickerX.slnx
+dotnet build ServerPickerX.slnx -c Debug
+
+# Run Unit Tests (mocked firewall & network services)
+dotnet test ServerPickerX.Tests.slnx
+
+# Release Single-File Publish (Windows x64)
+dotnet publish ServerPickerX.slnx -c Release -r win-x64
+
+# Release Single-File Publish (Linux x64)
+dotnet publish ServerPickerX.slnx -c Release -r linux-x64
 ```
-git clone https://github.com/FN-FAL113/server-picker-x.git
-cd server-picker-x
+
+Release binaries are written to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/publish/` (`ServerPickerPlus.exe` / `ServerPickerPlus`).
+
+### Non-Elevated Visual Preview Host
+
+For UI development and visual verification without triggering UAC elevation or modifying host firewall rules:
+
+```bash
+dotnet run --project ServerPickerPlus.Preview/ServerPickerPlus.Preview.csproj
 ```
-#### Restore NuGet packages
-`dotnet restore ServerPickerX.slnx`
-#### Build (debug)
-`dotnet build ServerPickerX.slnx -c Debug`
 
-Executable output: in `ServerPickerX/bin/Debug/net10.0/<runtime>/publish/`
-#### Build (release)
-`dotnet publish ServerPickerX.slnx -c Release -r win-x64`  # or linux-x64.
+---
 
-Executable output: `ServerPickerX/bin/Release/net10.0/<runtime>/publish/`
-#### Run in debug mode
-`dotnet run --project ServerPickerX/ServerPickerX.csproj`
+## Troubleshooting & FAQ
 
-## 🤝 Contributing
-Feel free to fork the repo, create a feature branch, and submit a pull request.  
-All contributions are welcome – just keep in mind the GPL v3 license.
+- **Why does ServerPicker+ ask for Administrator / `sudo` permissions?**
+  - Adding or removing Windows Firewall COM rules and Linux `iptables` rules requires elevated privileges. ServerPicker+ never modifies game files.
+- **Why does my match sometimes still route through another region?**
+  - Valve's Steam Datagram Relay architecture may dynamically re-route traffic between relays depending on availability and ISP routing. Blocking too many relays can cause match confirmation timeouts.
+- **Where are logs and settings stored?**
+  - Per-user config and logs live under `%AppData%\ServerPickerPlus\` on Windows or `~/.config/ServerPickerPlus/` on Linux. You can open the log directory directly from **Settings → About → Open Log Directory**.
+- **Linux execution note**:
+  - Run `./RunServerPickerPlus.sh` so desktop session environment variables (`xdg-open`, tray integration) remain intact while granting `iptables` permissions cleanly.
 
-## 🔽 Disclaimer
-- This project or its author are not affiliated, associated, authorized, endorsed by valve, its affiliates or subsidiaries. Images, names and other form of trademark are registered to their respective owners.
-- You are free to compile the project on Visual Studio, the zip/tar file provided here is a clean compilation of the binaries.
-  
-## 💖 Support the Project/Dev
-- I develop stuff for free with dedication and hard work. Sharing this project with fellow gamers or giving it a star is a huge sign of appreciation!</br>
-<a href="https://www.paypal.com/paypalme/fnfal113" target=_blank>
-  <img src="https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png" alt="Donate via Paypal" width="40%" />
-</a>
+---
+
+## Attribution & License
+
+- **Maintainer**: [`fahim-dskun`](https://github.com/fahim-dskun/serverpicker-plus)
+- **Original Upstream Project**: [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by [`FN-FAL113`](https://github.com/FN-FAL113)
+- **License**: [GNU General Public License v3.0 (GPL-3.0)](LICENSE)
+
+See [docs/ASSETS_AND_LICENSING.md](docs/ASSETS_AND_LICENSING.md) for modification notices, third-party dependency credits, and game artwork redistribution notes.
+
+## Disclaimer
+
+This project is not affiliated with, endorsed by, or associated with Valve Corporation, Embark Studios, Bungie, or any game publisher. All game names and trademarks belong to their respective owners.

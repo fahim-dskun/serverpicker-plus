@@ -1,42 +1,52 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <!-- Ensures all required .NET files are bundled -->
-        <SelfContained>true</SelfContained> 
+        <SelfContained>true</SelfContained>
         <!-- Bundles everything into a single executable file -->
-        <PublishSingleFile>true</PublishSingleFile> 
-        <!-- Unnecessary assemblies or unused code are trimmed to reduce build size, this is very fragile to code changes -->
+        <PublishSingleFile>true</PublishSingleFile>
+        <!-- Unnecessary assemblies or unused code are trimmed to reduce build size -->
         <PublishTrimmed>true</PublishTrimmed>
         <!-- Required for Windows firewall COM interop -->
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-		<!-- Use partial trim mode else XAML processing (Locale dictionaries will cause errors if property is not set) -->
-		<!-- Had to search the entire internet for this, AvaloniaUI lacks proper documentations -->
-		<TrimMode>partial</TrimMode>
-        <!-- Still have to enable this despite using source generators or JsonSerializerContext when serializing a class as json -->
+        <!-- Partial trim mode preserves XAML/locale dictionaries cleanly -->
+        <TrimMode>partial</TrimMode>
         <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-        <Authors>FN-FAL113</Authors>
-        <PackageProjectUrl>https://github.com/FN-FAL113/server-picker-x</PackageProjectUrl>
-        <RepositoryUrl>https://github.com/FN-FAL113/server-picker-x</RepositoryUrl>
+        <AssemblyName>ServerPickerPlus</AssemblyName>
+        <RootNamespace>ServerPickerX</RootNamespace>
+        <Product>ServerPicker+</Product>
+        <Title>ServerPicker+</Title>
+        <Description>Minimalist OLED server relay manager for CS2, Deadlock, Marathon, and THE FINALS. Modified fork of Server Picker X.</Description>
+        <Authors>fahim-dskun; FN-FAL113 (Original Server Picker X)</Authors>
+        <Copyright>Copyright (C) FN-FAL113; Modified by fahim-dskun (GPL-3.0)</Copyright>
+        <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/fahim-dskun/serverpicker-plus</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/fahim-dskun/serverpicker-plus</RepositoryUrl>
         <ApplicationIcon>Assets\favicon.ico</ApplicationIcon>
-        <AssemblyVersion>1.2.0.0</AssemblyVersion>
-        <FileVersion>1.2.0.0</FileVersion>
+        <Version>2.0.0</Version>
+        <AssemblyVersion>2.0.0.0</AssemblyVersion>
+        <FileVersion>2.0.0.0</FileVersion>
     </PropertyGroup>
 
     <ItemGroup>
-	    <AvaloniaResource Include="Assets\**" />
-        <AvaloniaResource Include="Styles\**" />
-	    <AvaloniaResource Include="Locales\**" />
+        <AvaloniaResource Include="Assets\**" />
+        <AvaloniaResource Include="Themes\**" />
+        <AvaloniaResource Include="Locales\**" />
+        <EmbeddedResource Include="ServerDefinitions.json" />
+        <Content Include="ServerDefinitions.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
     </ItemGroup>
 
     <ItemGroup>
-		<Reference Include="Interop.NetFwTypeLib">
-			<HintPath>libs\Interop.NetFwTypeLib.dll</HintPath>
-			<EmbedInteropTypes>true</EmbedInteropTypes>
-		</Reference>
+        <Reference Include="Interop.NetFwTypeLib">
+            <HintPath>libs\Interop.NetFwTypeLib.dll</HintPath>
+            <EmbedInteropTypes>true</EmbedInteropTypes>
+        </Reference>
         <PackageReference Include="Avalonia" Version="12.0.4" />
         <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.0.0" />
         <PackageReference Include="Avalonia.Desktop" Version="12.0.4" />

@@ -1,112 +1,310 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using Avalonia;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using ServerPickerX.Services.Network;
 using System;
 using System.Collections.Generic;
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace ServerPickerX.Models
 {
-    // ObservableObject base class requires a partial class type to  
-    // generate boiler plate code for common MVVM implementations
     public partial class ServerModel : ObservableObject
     {
-        public string Flag { get; set; } = "";
+        public string Flag { get; set; } = string.Empty;
 
-        public string Name { get; set; } = "";
+        public string Name { get; set; } = string.Empty;
 
-        public string Description { get; set; } = "";
-
-        [ObservableProperty]
-        public string? ping;
+        public string Description { get; set; } = string.Empty;
 
         [ObservableProperty]
-        public string? status;
-         
+        private string? ping;
+
         [ObservableProperty]
-        public string? packetLoss;
+        private string? status;
+
+        [ObservableProperty]
+        private string? packetLoss;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ReachabilityText))]
+        private ServerReachability reachability = ServerReachability.Unknown;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsFirewallBlocked))]
+        [NotifyPropertyChangedFor(nameof(FirewallStatusText))]
+        private ServerFirewallState firewallState = ServerFirewallState.Unknown;
+
+        [ObservableProperty]
+        private bool isSelected;
+
+        [ObservableProperty]
+        private bool isPinned;
+
+        [ObservableProperty]
+        private bool isRecommendedLowPing;
+
+        [ObservableProperty]
+        private long? lastRttMs;
+
+        [ObservableProperty]
+        private IReadOnlyList<long> pingHistory = [];
+
+        [ObservableProperty]
+        private bool hasOverlappingRelays;
+
+        [ObservableProperty]
+        private string overlappingGamesSummary = string.Empty;
+
+        public bool IsFirewallBlocked => FirewallState is ServerFirewallState.Blocked or ServerFirewallState.Partial;
+
+        public string FirewallStatusText => FirewallState switch
+        {
+            ServerFirewallState.Blocked => "Blocked",
+            ServerFirewallState.Unblocked => "Unblocked",
+            ServerFirewallState.Partial => "Partial Block",
+            ServerFirewallState.OperationInProgress => "Updating...",
+            _ => "Unknown"
+        };
+
+        public string FirewallStatusTooltip => FirewallState switch
+        {
+            ServerFirewallState.Blocked => "ServerPicker+ has an active outbound/inbound block rule for this server.",
+            ServerFirewallState.Unblocked => "No ServerPicker+-managed block is active. Other OS, router, or VPN policies may still affect connectivity.",
+            ServerFirewallState.Partial => "One or more relay IPs for this server are blocked via another game's active ServerPicker+ rule.",
+            ServerFirewallState.OperationInProgress => "Firewall rule update in progress...",
+            _ => "Firewall rule state has not been verified yet."
+        };
+
+        public string ReachabilityText => Reachability switch
+        {
+            ServerReachability.Reachable => "Reachable",
+            ServerReachability.Unreachable => "Unreachable",
+            ServerReachability.Probing => "Probing...",
+            _ => "Not Tested"
+        };
 
         public List<RelayModel> RelayModels { get; set; } = [];
 
+        private readonly Queue<long> _rttHistoryBuffer = new();
         private CancellationTokenSource? _cancelTokenSource;
+        private long _pingGeneration;
 
-        public async void PingServer()
+        public void PingServer()
         {
-            if (this._cancelTokenSource != null)
+            _ = PingServerAsync();
+        }
+
+        public async Task PingServerAsync(
+            IPingProbeService? probeService = null,
+            CancellationToken externalToken = default)
+        {
+            IPingProbeService activeProbe = probeService ?? PingProbeService.Shared;
+            long generation = Interlocked.Increment(ref _pingGeneration);
+
+            var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
+            CancellationTokenSource? previousCts = Interlocked.Exchange(ref _cancelTokenSource, linkedCts);
+            if (previousCts != null)
             {
-                this._cancelTokenSource.Cancel();
+                try
+                {
+                    previousCts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+                finally
+                {
+                    previousCts.Dispose();
+                }
             }
 
-            this._cancelTokenSource = new CancellationTokenSource();
-            var cancelToken = this._cancelTokenSource.Token;
+            CancellationToken cancelToken = linkedCts.Token;
 
-            using var ping = new Ping();
+            if (cancelToken.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
+            {
+                return;
+            }
 
-            Ping = "Pinging server";
+            List<RelayModel> relaysSnapshot = [.. RelayModels];
+
+            ApplyState(generation, cancelToken, () =>
+            {
+                Ping = "Pinging server";
+                Reachability = ServerReachability.Probing;
+            });
 
             RelayModel? bestRelay = null;
             long bestRtt = long.MaxValue;
 
-            // Phase 1, Find the best relay (lowest RTT)
-            foreach (RelayModel relay in RelayModels)
+            // Phase 1: Find the best relay (lowest RTT)
+            foreach (RelayModel relay in relaysSnapshot)
             {
+                if (cancelToken.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
+                {
+                    return;
+                }
+
+                if (!IPAddress.TryParse(relay.IPv4, out IPAddress? ipAddress))
+                {
+                    continue;
+                }
+
                 try
                 {
-                    var res = await ping.SendPingAsync(
-                        address: IPAddress.Parse(relay.IPv4), 
-                        timeout: TimeSpan.FromMilliseconds(800), 
-                        options: new PingOptions(), 
-                        cancellationToken: cancelToken
-                        );
+                    PingProbeResult res = await activeProbe.SendPingAsync(
+                        ipAddress,
+                        TimeSpan.FromMilliseconds(800),
+                        cancelToken);
 
-                    if (res.Status == IPStatus.Success && res.RoundtripTime >= 0 && res.RoundtripTime < bestRtt)
+                    if (cancelToken.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
                     {
-                        bestRtt = res.RoundtripTime;
+                        return;
+                    }
+
+                    if (res.Success && res.RoundtripTimeMs >= 0 && res.RoundtripTimeMs < bestRtt)
+                    {
+                        bestRtt = res.RoundtripTimeMs;
                         bestRelay = relay;
                     }
                 }
-                catch (Exception ex) when(ex is OperationCanceledException) { }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
 
-            if (bestRelay != null)
+            if (cancelToken.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
             {
-                PacketLoss = "Probing";
+                return;
+            }
 
-                // Phase 2, Probe the best relay 4 times
+            if (bestRelay != null && IPAddress.TryParse(bestRelay.IPv4, out IPAddress? bestIp))
+            {
+                ApplyState(generation, cancelToken, () => PacketLoss = "Probing");
+
+                // Phase 2: Probe the best relay 4 times
                 int successCount = 0;
                 long finalBestRtt = long.MaxValue;
                 const int probeCount = 4;
 
                 for (int i = 0; i < probeCount; i++)
                 {
+                    if (cancelToken.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
+                    {
+                        return;
+                    }
+
                     try
                     {
-                        var res = await ping.SendPingAsync(
-                            address: IPAddress.Parse(bestRelay.IPv4), 
-                            timeout: TimeSpan.FromMilliseconds(2000), 
-                            options: new PingOptions(), 
-                            cancellationToken: cancelToken
-                            );
+                        PingProbeResult res = await activeProbe.SendPingAsync(
+                            bestIp,
+                            TimeSpan.FromMilliseconds(2000),
+                            cancelToken);
 
-                        if (res.Status == IPStatus.Success && res.RoundtripTime >= 0)
+                        if (cancelToken.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
+                        {
+                            return;
+                        }
+
+                        if (res.Success && res.RoundtripTimeMs >= 0)
                         {
                             successCount++;
-                            finalBestRtt = Math.Min(finalBestRtt, res.RoundtripTime);
+                            finalBestRtt = Math.Min(finalBestRtt, res.RoundtripTimeMs);
                         }
                     }
-                    catch (Exception ex) when (ex is OperationCanceledException) { }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
+
+                if (cancelToken.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
+                {
+                    return;
                 }
 
                 double lossPercent = (1 - ((double)successCount / probeCount)) * 100;
-                Ping = successCount > 0 ? finalBestRtt + "ms" : "";
-                Status = successCount > 0 ? "✅" : "❌";
-                PacketLoss = $"{lossPercent:F0}%";
-            } else if (Ping == "Pinging server")
-            {
-                Ping = "";
-                PacketLoss = "";
-                Status = "❌";
+                ApplyState(generation, cancelToken, () =>
+                {
+                    if (successCount > 0)
+                    {
+                        LastRttMs = finalBestRtt;
+                        _rttHistoryBuffer.Enqueue(finalBestRtt);
+                        while (_rttHistoryBuffer.Count > 8)
+                        {
+                            _rttHistoryBuffer.Dequeue();
+                        }
+
+                        PingHistory = _rttHistoryBuffer.ToArray();
+                    }
+                    else
+                    {
+                        LastRttMs = null;
+                    }
+
+                    Ping = successCount > 0 ? finalBestRtt + "ms" : string.Empty;
+                    Status = successCount > 0 ? "✅" : "❌";
+                    Reachability = successCount > 0 ? ServerReachability.Reachable : ServerReachability.Unreachable;
+                    PacketLoss = $"{lossPercent:F0}%";
+                });
             }
+            else
+            {
+                ApplyState(generation, cancelToken, () =>
+                {
+                    LastRttMs = null;
+                    Ping = string.Empty;
+                    PacketLoss = string.Empty;
+                    Status = "❌";
+                    Reachability = ServerReachability.Unreachable;
+                });
+            }
+        }
+
+        public void CancelPendingPing()
+        {
+            Interlocked.Increment(ref _pingGeneration);
+            CancellationTokenSource? cts = Interlocked.Exchange(ref _cancelTokenSource, null);
+            if (cts == null)
+            {
+                return;
+            }
+
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            finally
+            {
+                cts.Dispose();
+            }
+        }
+
+        private void ApplyState(long generation, CancellationToken token, Action update)
+        {
+            if (token.IsCancellationRequested || generation != Volatile.Read(ref _pingGeneration))
+            {
+                return;
+            }
+
+            if (Application.Current != null && !Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!token.IsCancellationRequested && generation == Volatile.Read(ref _pingGeneration))
+                    {
+                        update();
+                    }
+                });
+                return;
+            }
+
+            update();
         }
     }
 }

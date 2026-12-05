@@ -1,328 +1,511 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:ServerPickerX.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:converters="clr-namespace:ServerPickerX.Converters"
-        xmlns:userControls="using:ServerPickerX"
-        xmlns:i="https://github.com/projektanker/icons.avalonia"
+        xmlns:models="clr-namespace:ServerPickerX.Models"
+        xmlns:shell="clr-namespace:ServerPickerX.Views.Shell"
+        xmlns:vm="using:ServerPickerX.ViewModels"
         mc:Ignorable="d"
         x:Class="ServerPickerX.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Title="Server Picker X"
-        FontWeight="SemiBold"
-        Width="920"
-        Height="640"
+        x:DataType="vm:MainShellViewModel"
+        Title="ServerPicker+"
+        Width="1120"
+        Height="720"
+        MinWidth="680"
+        MinHeight="520"
         Icon="/Assets/favicon.ico"
+        Background="#000000"
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
         WindowStartupLocation="CenterScreen"
-        Loaded="Window_Loaded">
+        Loaded="Window_Loaded"
+        Closing="Window_Closing">
     <Window.Resources>
-        <converters:ImageConverter x:Key="ImageConverter" />
-        <converters:PacketLossColorConverter x:Key="PacketLossColorConverter" />
-        <converters:PingColorConverter x:Key="PingColorConverter" />
+        <converters:ToastSeverityBrushConverter x:Key="ToastSeverityBrushConverter" />
     </Window.Resources>
 
-    <Border
-        Background="#373B78"
-        BorderBrush="#575cd4"
-        BorderThickness="1.0">
-        <Grid Grid.Column="1">
-            <Grid.RowDefinitions>
-                <!-- Title Bar -->
-                <RowDefinition Height="30" />
-                <!-- Main Content -->
-                <RowDefinition />
-            </Grid.RowDefinitions>
-
-            <!-- Title Bar -->
-            <Grid Grid.Row="0" x:Name="TitleBar" Background="#373B78" PointerPressed="TitleBar_PointerPressed" >
-                <ProgressBar 
-                    Margin="0,-28,0,0" 
-                    Height="6"
-                    Width="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=Width}"
-                    IsIndeterminate="True"
-                    IsVisible="{Binding ShowProgressBar}"/>
-                <TextBlock VerticalAlignment="Center" Margin="10,0,0,0" Foreground="White" FontWeight="Bold" FontSize="14">
-                    Server Picker X
-                </TextBlock>
-                <userControls:TitleBarButtons/>
-            </Grid>
-
-            <!-- Main Content -->
-            <Grid Grid.Row="1">
-				<Grid.RowDefinitions>
-                    <!-- Top Buttons -->
-					<RowDefinition Height="48"></RowDefinition>
-                    <!-- Server DataGrid -->
-					<RowDefinition></RowDefinition>
-                    <!-- Main Buttons -->
-                    <RowDefinition Height="48"></RowDefinition>
-                    <!-- Footer -->
-					<RowDefinition Height="48"></RowDefinition>
-                </Grid.RowDefinitions>
-
-                <Grid Grid.Row="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left">
-                        <TextBox
-                            Classes="search-textbox"
-                            Text="{Binding SearchText}"
-                            IsEnabled="{Binding IsOperationAllowed}"
-                            Watermark="{DynamicResource SearchForServers}"
-                            FontSize="12"
-                            VerticalAlignment="Center"
-                            VerticalContentAlignment="Center"
-                            Width="144"
-                            Margin="8,0,0,0"
-                            BorderThickness="1"/>
-                        <ComboBox 
-                            x:Name="GameModeComboBox" 
-                            Classes="game-combobox"
-                            SelectionChanged="GameModeComboBox_SelectionChanged"
-                            IsEnabled="{Binding IsOperationAllowed}"
-                            ToolTip.Tip="{DynamicResource GameModeToolTip}"
-                            ToolTip.ShowDelay="20"
-                            FontSize="12"
-                            VerticalAlignment="Center"
-                            Width="158"
-                            Margin="8,0,0,0"
-                            BorderThickness="1">
-                        </ComboBox>
-                        <Grid MinWidth="146" Margin="8,0,20,0">
-                            <ComboBox
-                                x:Name="PresetComboBox"
-                                Classes="game-combobox"
-                                ItemsSource="{Binding PresetItems}"
-                                SelectedItem="{Binding SelectedPreset}"
-                                SelectionChanged="PresetComboBox_SelectionChanged"
-                                IsVisible="{Binding HasPresets}"
-                                IsEnabled="{Binding CanSelectPresets}"
-                                ToolTip.Tip="{DynamicResource PresetToolTip}"
-                                ToolTip.ShowDelay="20"
-                                FontSize="12"
-                                Width="146"
-                                MinWidth="146"
-                                Height="32"
-                                VerticalAlignment="Center"
-                                BorderThickness="1">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Name}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                            <Border
-                                IsVisible="{Binding !HasPresets}"
-                                Width="146"
-                                MinWidth="146"
-                                Height="32"
-                                VerticalAlignment="Center"
-                                BorderBrush="#575cd4"
+    <Border Background="{StaticResource OledCanvasBrush}"
+            BorderBrush="{StaticResource OledBorderBrush}"
+            BorderThickness="1">
+        <Panel>
+            <Grid RowDefinitions="38,Auto,*">
+                <!-- 1. Custom Minimalist OLED Title Bar -->
+                <Grid Grid.Row="0"
+                      x:Name="TitleBar"
+                      Background="{StaticResource OledShellBrush}"
+                      ColumnDefinitions="Auto,*,Auto"
+                      PointerPressed="TitleBar_PointerPressed">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="ServerPicker+"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource OledTextPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <Border IsVisible="{Binding IsPreviewMode}"
+                                Background="#1AFBBF24"
+                                BorderBrush="#55FBBF24"
                                 BorderThickness="1"
-                                Background="#804a4e8a"
-                                CornerRadius="2">
-                                <TextBlock
-                                    Margin="12,0,12,0"
-                                    VerticalAlignment="Center"
-                                    FontSize="12"
-                                    Foreground="White"
-                                    Opacity="0.55"
-                                    TextTrimming="CharacterEllipsis"
-                                    Text="{DynamicResource NoPresets}" />
-                            </Border>
-                        </Grid>
+                                CornerRadius="999"
+                                Padding="8,2"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="PREVIEW MODE · SIMULATED"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource SemanticAmberBrush}" />
+                        </Border>
+                        <Border IsVisible="{Binding !IsPreviewMode}"
+                                Background="#151515"
+                                BorderBrush="#262626"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="8,2"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PermissionBadgeText}"
+                                       FontSize="10"
+                                       FontWeight="Medium"
+                                       Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        </Border>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button 
-                            x:Name="ClusterUnclusterBtn"
-                            Classes="main-btn"
-                            IsEnabled="{Binding IsOperationAllowed}"
-                            Content="{DynamicResource ClusterServers}"
-                            ToolTip.Tip="{DynamicResource ClusterUnclusterToolTip}"
-                            ToolTip.ShowDelay="20"
-                            Click="ClusterUnclusterBtn_Click"
-                            VerticalAlignment="Center"
-                            Foreground="White"
-                            Margin="0,0,8,0"/>
-                        <Button
-                            x:Name="PresetsBtn"
-                            Classes="main-btn"
-                            IsEnabled="{Binding IsOperationAllowed}"
-                            Content="{DynamicResource Presets}"
-                            ToolTip.Tip="{DynamicResource PresetsToolTip}"
-                            ToolTip.ShowDelay="20"
-                            Click="PresetsBtn_Click"
-                            VerticalAlignment="Center"
-                            Foreground="White"
-                            Margin="0,0,8,0"/>
-                        <Button 
-                            x:Name="RefreshBtn"
-                            Classes="main-btn"
-                            Command="{Binding PingServers}" 
-                            CommandParameter="{Binding ServerModels}"
-                            IsEnabled="{Binding IsOperationAllowed}"
-                            Content="{DynamicResource Refresh}"
-                            ToolTip.Tip="{DynamicResource RefreshToolTip}"
-                            ToolTip.ShowDelay="20"
-                            VerticalAlignment="Center"
-                            Foreground="White"
-                            Margin="0,0,8,0"/>
+
+                    <Border Grid.Column="0" Grid.ColumnSpan="3"
+                            VerticalAlignment="Bottom"
+                            Height="1"
+                            Background="{StaticResource OledBorderBrush}"
+                            IsHitTestVisible="False" />
+
+                    <ProgressBar Grid.Column="0" Grid.ColumnSpan="3"
+                                 VerticalAlignment="Top"
+                                 Height="2"
+                                 IsIndeterminate="True"
+                                 Foreground="#E5E5E5"
+                                 IsVisible="{Binding IsBusyOperation}" />
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="0,0,6,0" VerticalAlignment="Center">
+                        <Button Classes="oled-icon-btn" Width="32" Height="28" Padding="0" Click="MinimizeBtn_Click" ToolTip.Tip="Minimize">
+                            <TextBlock Text="—" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Classes="oled-icon-btn" Width="32" Height="28" Padding="0" Click="MaximizeBtn_Click" ToolTip.Tip="Maximize / Restore">
+                            <TextBlock Text="□" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Classes="oled-icon-btn" Width="32" Height="28" Padding="0" Click="CloseBtn_Click" ToolTip.Tip="Close">
+                            <TextBlock Text="✕" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
                     </StackPanel>
                 </Grid>
 
-                <Grid Grid.Row="1">
-                     <DataGrid
-                         x:Name="ServerList"
-                         ItemsSource="{Binding FilteredServerModels}"
-                         SelectedItem="{Binding SelectedDataGridServerModel}"
-                         SelectionMode="Extended"
-                         IsReadOnly="True"
-                         CanUserReorderColumns="False"
-                         CanUserResizeColumns="False"
-                         CanUserSortColumns="True"
-                         GridLinesVisibility="All"
-                         Foreground="White"
-                         Background="Transparent"
-                         DoubleTapped="DataGrid_DoubleTapped">
-                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="Flag">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <Image Source="{Binding Flag, Converter={StaticResource ImageConverter}}" 
-                                               Width="50" Height="50" 
-                                               Stretch="Uniform"
-                                               VerticalAlignment="Center" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-							<DataGridTextColumn Width="105" Header="Server ID" Binding="{Binding Name}" />
-							<DataGridTextColumn Width="*" Header="Server Name" Binding="{Binding Description}" />
-							<DataGridTemplateColumn Header="Ping" SortMemberPath="Ping" Width="128" HeaderPointerPressed="DataGridPingColumn_HeaderPointerPressed">
-                                <DataGridTemplateColumn.CellTemplate>
-							        <DataTemplate>
-							            <TextBlock 
-                                            Text="{Binding Ping}"
-                                            Foreground="{Binding Ping, Converter={StaticResource PingColorConverter}}"
-                                            VerticalAlignment="Center"
-                                            Padding="12,0,0,0"/>
-							        </DataTemplate>
-							    </DataGridTemplateColumn.CellTemplate>
-							</DataGridTemplateColumn>
-                             <DataGridTemplateColumn Header="Packet Loss" SortMemberPath="PacketLoss" Width="120" HeaderPointerPressed="DataGridPacketLossColumn_HeaderPointerPressed">
-							    <DataGridTemplateColumn.CellTemplate>
-							        <DataTemplate>
-							            <TextBlock 
-                                            Text="{Binding PacketLoss}"
-                                            Foreground="{Binding PacketLoss, Converter={StaticResource PacketLossColorConverter}}"
-                                            VerticalAlignment="Center"
-                                            Padding="12,0,0,0"/>
-							        </DataTemplate>
-							    </DataGridTemplateColumn.CellTemplate>
-							</DataGridTemplateColumn>
-							<DataGridTextColumn Width="100" Header="Status" Binding="{Binding Status}" />
-						</DataGrid.Columns>
+                <!-- 2. Contextual Leftover / Legacy Rules Banner (Auto-collapses cleanly when hidden) -->
+                <Border Grid.Row="1"
+                        IsVisible="{Binding HasStartupRuleWarning}"
+                        Background="#12FBBF24"
+                        BorderBrush="#3DFBBF24"
+                        BorderThickness="0,0,0,1"
+                        Padding="16,7">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <PathIcon Grid.Column="0"
+                                  Data="{StaticResource IconShieldAlert}"
+                                  Width="15" Height="15"
+                                  Margin="0,0,10,0"
+                                  Foreground="{StaticResource SemanticAmberBrush}"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding StartupRuleWarningMessage}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource SemanticAmberBrush}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0">
+                            <Button Classes="oled-btn" Padding="10,4" Content="Clean Up Owned Rules" Command="{Binding CleanupStartupRulesCommand}" />
+                            <Button Classes="oled-btn" Padding="10,4" Content="Inspect in Recovery" Command="{Binding InspectStartupRulesCommand}" />
+                            <Button Classes="oled-icon-btn" Padding="6,4" Content="✕" Command="{Binding DismissStartupRuleWarningCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
-						<DataGrid.Styles>
-                            <Style Selector="DataGridColumnHeader">
-                                <Setter Property="FontWeight" Value="Bold"/>
-                                <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Foreground" Value="White" />
-                            </Style>
-                        </DataGrid.Styles>
-                    </DataGrid>
-                </Grid>
+                <!-- 3. Main Content Area -->
+                <Panel Grid.Row="2">
+                    <!-- Screen 1: Game Picker -->
+                    <shell:GamePickerView IsVisible="{Binding IsGamePickerVisible}" />
 
-                <Grid Grid.Row="2" Margin="0,0,0,-6">
-                      <StackPanel
-                          Orientation="Horizontal" 
-                          VerticalAlignment="Center" 
-                          HorizontalAlignment="Left" 
-                          Spacing="6" 
-                          Margin="8,0,0,0">
-                          <Button x:Name="BlockAllBtn"
-                              Classes="main-btn"
-                              IsEnabled="{Binding IsOperationAllowed}"
-                              Command="{Binding BlockAllAsync}"
-                              VerticalAlignment="Center"
-                              MaxWidth="200"
-                              ToolTip.Tip="{DynamicResource BlockAll}"
-                              ToolTip.ShowDelay="20">
-                              <TextBlock FontWeight="Bold">
-                                  <i:Icon Value="fa-x" FontSize="14" Margin="0,0,0,-3" /> 
-                                  <TextBlock Text="{DynamicResource BlockAll}" Margin="0,0,0,-4"/>
-                              </TextBlock>
-                          </Button>
-                          <Button 
-                              x:Name="BlockSelectedBtn" 
-                              Classes="main-btn" 
-                              IsEnabled="{Binding IsOperationAllowed}"
-                              Command="{Binding BlockSelectedAsync}"
-                              CommandParameter="{Binding ElementName=ServerList, Path=SelectedItems}"
-                              VerticalAlignment="Center"
-                              MaxWidth="200"
-                              ToolTip.Tip="{DynamicResource BlockSelected}"
-                              ToolTip.ShowDelay="20">
-                              <TextBlock FontWeight="Bold">
-                                  <i:Icon Value="fa-x" FontSize="14" Margin="0,0,0,-3" /> 
-                                  <TextBlock Text="{DynamicResource BlockSelected}" Margin="0,0,0,-4"/>
-                              </TextBlock>
-                          </Button>
-                      </StackPanel>
-                      <StackPanel 
-                          Orientation="Horizontal" 
-                          VerticalAlignment="Center" 
-                          HorizontalAlignment="Right" 
-                          Spacing="6" 
-                          Margin="0,0,8,0">
-                          <Button 
-                              x:Name="UnlockAllBtn" 
-                              Classes="main-btn"
-                              IsEnabled="{Binding IsOperationAllowed}"
-                              Command="{Binding UnblockAllAsync}"
-                              VerticalAlignment="Center"
-                              MinWidth="100"
-                              MaxWidth="200"
-                              ToolTip.Tip="{DynamicResource UnblockAll}"
-                              ToolTip.ShowDelay="20">
-                              <TextBlock FontWeight="Bold">
-                                  <i:Icon Value="fa-check" FontSize="14" Margin="0,0,0,-3" /> 
-                                  <TextBlock Text="{DynamicResource UnblockAll}" Margin="0,0,0,-4"/>
-                              </TextBlock>
-                          </Button>
-                          <Button 
-                              x:Name="UnblockSelectedBtn" 
-                              Classes="main-btn"
-                              IsEnabled="{Binding IsOperationAllowed}"
-                              Command="{Binding UnblockSelectedAsync}"
-                              CommandParameter="{Binding ElementName=ServerList, Path=SelectedItems}"
-                              VerticalAlignment="Center"
-                              MinWidth="100"
-                              MaxWidth="200"
-                              ToolTip.Tip="{DynamicResource UnblockSelected}"
-                              ToolTip.ShowDelay="20">
-                              <TextBlock FontWeight="Bold">
-                                  <i:Icon Value="fa-check" FontSize="14" Margin="0,0,0,-3" /> 
-                                  <TextBlock Text="{DynamicResource UnblockSelected}" Margin="0,0,0,-4"/>
-                              </TextBlock>
-                          </Button>
-                      </StackPanel>
-                  </Grid>
+                    <!-- Screen 2: Workspace Shell (Left Nav Rail + Active Section) -->
+                    <Grid IsVisible="{Binding IsWorkspaceVisible}" ColumnDefinitions="188,*">
+                        <Border Grid.Column="0"
+                                Background="{StaticResource OledShellBrush}"
+                                BorderBrush="{StaticResource OledBorderBrush}"
+                                BorderThickness="0,0,1,0"
+                                Padding="12,16">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <StackPanel Grid.Row="0" Spacing="4">
+                                    <TextBlock Text="NAVIGATION"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               LetterSpacing="0.8"
+                                               Margin="10,0,0,8"
+                                               Foreground="{StaticResource OledTextMutedBrush}" />
+                                    <Button Classes="oled-nav-btn"
+                                            Classes.active="{Binding IsServersTabVisible}"
+                                            Command="{Binding NavigateToSectionCommand}"
+                                            CommandParameter="{x:Static vm:ShellSection.Servers}">
+                                        <StackPanel Orientation="Horizontal" Spacing="9">
+                                            <PathIcon Data="{StaticResource IconServers}" Width="14" Height="14" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                            <TextBlock Text="Servers" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="oled-nav-btn"
+                                            Classes.active="{Binding IsPresetsTabVisible}"
+                                            Command="{Binding NavigateToSectionCommand}"
+                                            CommandParameter="{x:Static vm:ShellSection.Presets}">
+                                        <StackPanel Orientation="Horizontal" Spacing="9">
+                                            <PathIcon Data="{StaticResource IconPresets}" Width="14" Height="14" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                            <TextBlock Text="Presets" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="oled-nav-btn"
+                                            Classes.active="{Binding IsSettingsTabVisible}"
+                                            Command="{Binding NavigateToSectionCommand}"
+                                            CommandParameter="{x:Static vm:ShellSection.Settings}">
+                                        <StackPanel Orientation="Horizontal" Spacing="9">
+                                            <PathIcon Data="{StaticResource IconSettings}" Width="14" Height="14" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                            <TextBlock Text="Settings" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
 
-                <Grid Grid.Row="3">
-                    <userControls:FooterButtons />
-                </Grid>
+                                    <Separator Background="#1F1F1F" Height="1" Margin="4,8" />
+
+                                    <Button Classes="oled-nav-btn"
+                                            Command="{Binding SwitchGameCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="9">
+                                            <PathIcon Data="{StaticResource IconSwitchGame}" Width="14" Height="14" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                            <TextBlock Text="Switch Game" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Bottom Active Game & Consistent Rule Counter -->
+                                <Border Grid.Row="2"
+                                        Background="{StaticResource OledCardBrush}"
+                                        BorderBrush="{StaticResource OledBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="11,10">
+                                    <StackPanel Spacing="5">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse Width="6" Height="6" Fill="{Binding ActiveGameAccentBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding ActiveGameDisplayName}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock FontSize="11" Foreground="{StaticResource OledTextSecondaryBrush}">
+                                            <Run Text="Active app rules: " />
+                                            <Run Text="{Binding TotalOwnedRulesAcrossAllGames}" Foreground="#F5F5F5" FontWeight="SemiBold" />
+                                        </TextBlock>
+                                        <TextBlock IsVisible="{Binding LegacyRulesAcrossSystem}"
+                                                   FontSize="10.5"
+                                                   Foreground="{StaticResource SemanticAmberBrush}">
+                                            <Run Text="Legacy rules: " />
+                                            <Run Text="{Binding LegacyRulesAcrossSystem}" FontWeight="SemiBold" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Panel Grid.Column="1" Background="{StaticResource OledCanvasBrush}">
+                            <shell:ServersDashboardView IsVisible="{Binding IsServersTabVisible}" />
+                            <shell:PresetsView IsVisible="{Binding IsPresetsTabVisible}" />
+                            <shell:SettingsView IsVisible="{Binding IsSettingsTabVisible}" />
+                        </Panel>
+                    </Grid>
+                </Panel>
             </Grid>
-                
-        </Grid>
+
+            <!-- FLOATING NON-BLOCKING TOAST STACK -->
+            <ItemsControl ItemsSource="{Binding Toasts}"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Bottom"
+                          Margin="0,0,20,66"
+                          IsHitTestVisible="True">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:ToastNotificationItem">
+                        <Border Width="320"
+                                Margin="0,6,0,0"
+                                Background="#141414"
+                                BorderBrush="#2E2E2E"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10">
+                            <Grid ColumnDefinitions="4,*,Auto">
+                                <Border Grid.Column="0"
+                                        CornerRadius="2"
+                                        Background="{Binding Severity, Converter={StaticResource ToastSeverityBrushConverter}}" />
+                                <StackPanel Grid.Column="1" Margin="10,0,8,0" Spacing="2">
+                                    <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource OledTextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding Message}" FontSize="11.5" Foreground="{StaticResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="2"
+                                        Classes="oled-icon-btn"
+                                        Padding="4,2"
+                                        VerticalAlignment="Top"
+                                        Content="✕"
+                                        Command="{Binding $parent[Window].((vm:MainShellViewModel)DataContext).DismissToastCommand}"
+                                        CommandParameter="{Binding}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- OVERLAY 1: First-Launch Permission Notice -->
+            <Border IsVisible="{Binding ShowFirstLaunchNotice}" Background="#CC000000">
+                <Border MaxWidth="480"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="#404040"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="26"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="16">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource IconShieldCheck}" Width="20" Height="20" Foreground="#E5E5E5" />
+                            <TextBlock Text="Welcome to ServerPicker+" FontSize="19" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock Text="ServerPicker+ manages game server access using your system firewall. Administrator access is required to apply or remove server blocks. Your game files are not modified."
+                                   FontSize="13"
+                                   LineHeight="20"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <Border Background="#0A0A0A" BorderBrush="#262626" BorderThickness="1" CornerRadius="6" Padding="12">
+                            <TextBlock FontSize="12" Foreground="{StaticResource OledTextSecondaryBrush}" TextWrapping="Wrap">
+                                <Run Text="Current session mode: " />
+                                <Run Text="{Binding PermissionBadgeText}" FontWeight="SemiBold" Foreground="#F5F5F5" />
+                            </TextBlock>
+                        </Border>
+                        <CheckBox IsChecked="{Binding FirstLaunchDontShowAgain}"
+                                  Content="Don't show this notice again"
+                                  FontSize="12.5"
+                                  Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <Button Classes="oled-primary-btn"
+                                Content="Continue"
+                                IsDefault="True"
+                                HorizontalAlignment="Right"
+                                Command="{Binding DismissFirstLaunchNoticeCommand}" />
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 2: Save as Preset Dialog -->
+            <Border IsVisible="{Binding ShowSavePresetDialog}" Background="#CC000000">
+                <Border MaxWidth="460"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="#404040"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="24"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Save as Preset" FontSize="18" FontWeight="SemiBold" />
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Preset Name" FontSize="12" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                            <TextBox Classes="oled-input" Text="{Binding NewPresetNameInput}" PlaceholderText="e.g. EU Low Ping Only" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Selection Mode" FontSize="12" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                            <RadioButton GroupName="PresetMode"
+                                         IsChecked="{Binding SavePresetSelectionAsAllowed}"
+                                         Content="Selected servers are ALLOWED (block all other servers)" />
+                            <RadioButton GroupName="PresetMode"
+                                         IsChecked="{Binding !SavePresetSelectionAsAllowed}"
+                                         Content="Selected servers are BLOCKED (allow all other servers)" />
+                        </StackPanel>
+                        <Border Background="#0A0A0A" BorderBrush="#262626" BorderThickness="1" CornerRadius="6" Padding="11">
+                            <TextBlock Text="{Binding SavePresetPreviewText}" FontSize="12" Foreground="{StaticResource OledTextPrimaryBrush}" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelSavePresetCommand}" />
+                            <Button Classes="oled-btn" Content="Save" Command="{Binding SavePresetOnlyCommand}" />
+                            <Button Classes="oled-primary-btn" Content="Save &amp; Apply" IsDefault="True" Command="{Binding SaveAndApplyPresetCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 3: Block-All Confirmation -->
+            <Border IsVisible="{Binding ShowBlockAllConfirmDialog}" Background="#CC000000">
+                <Border MaxWidth="440"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="{StaticResource SemanticAmberBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="24"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Block all available servers?" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource SemanticAmberBrush}" />
+                        <TextBlock Text="You are about to block every listed server for this game. Matchmaking may fail or time out while all relays are blocked."
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelBlockAllCommand}" />
+                            <Button Classes="oled-danger-btn" Content="Block All Anyway" Command="{Binding ConfirmBlockAllCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 4: Rename Preset Dialog -->
+            <Border IsVisible="{Binding ShowRenamePresetDialog}" Background="#CC000000">
+                <Border MaxWidth="400"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="#404040"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="22"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Rename Preset" FontSize="17" FontWeight="SemiBold" />
+                        <TextBox Classes="oled-input" Text="{Binding RenamePresetInput}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelRenamePresetCommand}" />
+                            <Button Classes="oled-primary-btn" Content="Rename" IsDefault="True" Command="{Binding ConfirmRenamePresetCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 5: Import / Export Preset JSON -->
+            <Border IsVisible="{Binding ShowPresetJsonDialog}" Background="#CC000000">
+                <Border Width="540"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="#404040"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="22"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Preset JSON Import / Export" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding PresetJsonFeedback}" FontSize="12" Foreground="{StaticResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <TextBox Classes="oled-input"
+                                 Text="{Binding PresetJsonPayload}"
+                                 AcceptsReturn="True"
+                                 Height="220"
+                                 IsReadOnly="{Binding !IsPresetJsonImportMode}"
+                                 FontSize="11.5" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Close" IsCancel="True" Command="{Binding ClosePresetJsonDialogCommand}" />
+                            <Button Classes="oled-primary-btn"
+                                    IsVisible="{Binding IsPresetJsonImportMode}"
+                                    Content="Validate &amp; Import"
+                                    Command="{Binding ConfirmImportPresetsCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 6: Exit Warning Dialog -->
+            <Border IsVisible="{Binding ShowExitWarningDialog}" Background="#CC000000">
+                <Border MaxWidth="460"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="#404040"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="24"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="You currently have some servers blocked." FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ExitWarningBlockedCount, StringFormat='Would you like to unblock them before closing ServerPicker+? ({0} active ServerPicker+-owned rule(s))'}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <CheckBox IsChecked="{Binding ExitWarningDoNotShowAgain}"
+                                  Content="Do not show this message again"
+                                  FontSize="12"
+                                  Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelExitCommand}" />
+                            <Button Classes="oled-btn" Content="Keep Blocks and Exit" Command="{Binding ExitKeepBlocksAndExitCommand}" />
+                            <Button Classes="oled-primary-btn" Content="Unblock and Exit" IsDefault="True" Command="{Binding ExitUnblockAndExitCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 7: Cleanup Failure Recovery Dialog -->
+            <Border IsVisible="{Binding ShowCleanupFailureDialog}" Background="#CC000000">
+                <Border MaxWidth="460"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="{StaticResource SemanticRedBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="24"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Firewall Cleanup Failed" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource SemanticRedBrush}" />
+                        <TextBlock Text="{Binding CleanupFailureMessage}" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding DismissCleanupFailureDialogCommand}" />
+                            <Button Classes="oled-btn" Content="Exit With Remaining Rules" Command="{Binding ForceExitWithRemainingRulesCommand}" />
+                            <Button Classes="oled-primary-btn" Content="Retry Cleanup" IsDefault="True" Command="{Binding RetryExitCleanupCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 8: Windows Full Network Reset Confirmation -->
+            <Border IsVisible="{Binding ShowNetworkResetConfirmDialog}" Background="#CC000000">
+                <Border MaxWidth="480"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="{StaticResource SemanticAmberBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="24"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Open Official Windows Network Reset?" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource SemanticAmberBrush}" />
+                        <TextBlock Text="A full operating-system network reset can cause temporary internet disconnection, require a PC restart, and reset VPN clients, virtual adapters, and custom adapter settings. ServerPicker+ will open the official Windows settings page where you control the final action."
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelFullNetworkResetCommand}" />
+                            <Button Classes="oled-danger-btn" Content="Open Windows Network Reset" Command="{Binding ConfirmFullNetworkResetCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- OVERLAY 9: Application Reset Confirmation -->
+            <Border IsVisible="{Binding ShowAppResetConfirmDialog}" Background="#CC000000">
+                <Border MaxWidth="460"
+                        Background="{StaticResource OledCardBrush}"
+                        BorderBrush="{StaticResource SemanticRedBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="24"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Confirm Reset ServerPicker+" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="ServerPicker+ will back up your configuration, remove only verified application-owned firewall rules, and reset the selected categories. Unrelated system firewall rules and VPN policies will remain untouched."
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{StaticResource OledTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Classes="oled-btn" Content="Cancel" IsCancel="True" Command="{Binding CancelAppResetCommand}" />
+                            <Button Classes="oled-danger-btn" Content="Execute Reset" Command="{Binding ConfirmAppResetCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Panel>
     </Border>
-
-
 </Window>

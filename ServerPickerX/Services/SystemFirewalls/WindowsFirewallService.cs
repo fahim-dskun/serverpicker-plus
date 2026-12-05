@@ -1,151 +1,546 @@
-using Avalonia.Logging;
+using MsBox.Avalonia.Enums;
 using ServerPickerX.Models;
 using ServerPickerX.Services.Localizations;
 using ServerPickerX.Services.Loggers;
 using ServerPickerX.Services.MessageBoxes;
-using ServerPickerX.Services.Processes;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
-using NetFwTypeLib;
 
 namespace ServerPickerX.Services.SystemFirewalls
 {
-    public class WindowsFirewallService(
-        ILoggerService _loggerService,
-        ILocalizationService _localizationService,
-        IMessageBoxService _messageBoxService,
-        IProcessService _processService
-        ) : ISystemFirewallService
+    public class WindowsFirewallService : ISystemFirewallService
     {
-        private const string _firewallRulePrefix = "server_picker_x_";
-        private const NET_FW_RULE_DIRECTION_ _firewallRuleDirectionOutbound = NET_FW_RULE_DIRECTION_.NET_FW_RULE_DIR_OUT;
-        private const NET_FW_ACTION_ _firewallRuleActionBlock = NET_FW_ACTION_.NET_FW_ACTION_BLOCK;
-        private const int _firewallRuleProtocolAny = 256;
-        private const int _firewallRuleProfilesAll = int.MaxValue;
+        private readonly ILoggerService _loggerService;
+        private readonly ILocalizationService _localizationService;
+        private readonly IMessageBoxService _messageBoxService;
+        private readonly IWindowsFirewallPolicyAdapter _policyAdapter;
+        private readonly IFirewallOwnershipService _ownershipService;
+        private readonly SemaphoreSlim _operationLock = new(1, 1);
+
+        public WindowsFirewallService(
+            ILoggerService loggerService,
+            ILocalizationService localizationService,
+            IMessageBoxService messageBoxService,
+            IWindowsFirewallPolicyAdapter policyAdapter,
+            IFirewallOwnershipService ownershipService)
+        {
+            _loggerService = loggerService;
+            _localizationService = localizationService;
+            _messageBoxService = messageBoxService;
+            _policyAdapter = policyAdapter;
+            _ownershipService = ownershipService;
+        }
 
         public async Task BlockServersAsync(ObservableCollection<ServerModel> serverModels)
         {
-            try
+            FirewallOperationResult result = await BlockServersAsync("default", "Default", serverModels.ToList());
+            if (!result.Succeeded)
             {
-                INetFwPolicy2 firewallPolicy = GetFirewallPolicyApi();
-                INetFwRules firewallRules = firewallPolicy.Rules;
-
-                foreach (var serverModel in serverModels)
-                {
-                    string ruleName = GetFirewallRuleName(serverModel);
-                    string ipAddresses = string.Join(",", serverModel.RelayModels.Select(s => s.IPv4));
-
-                    RemoveFirewallRuleByName(firewallRules, ruleName);
-
-                    INetFwRule firewallRule = CreateFirewallRuleApi();
-                    firewallRule.Name = ruleName;
-                    firewallRule.Description = serverModel.Description;
-                    firewallRule.Direction = _firewallRuleDirectionOutbound;
-                    firewallRule.Action = _firewallRuleActionBlock;
-                    firewallRule.Protocol = _firewallRuleProtocolAny;
-                    firewallRule.RemoteAddresses = ipAddresses;
-                    firewallRule.Enabled = true;
-                    firewallRule.Profiles = _firewallRuleProfilesAll;
-
-                    firewallRules.Add(firewallRule);
-                }
-            }
-            catch (Exception ex)
-            {
-                await _loggerService.LogErrorAsync(ex.Message);
-                throw;
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "One or more servers failed to block."
+                    : result.ErrorMessage);
             }
         }
 
         public async Task UnblockServersAsync(ObservableCollection<ServerModel> serverModels)
         {
+            FirewallOperationResult result = await UnblockServersAsync("default", "Default", serverModels.ToList());
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "One or more servers failed to unblock."
+                    : result.ErrorMessage);
+            }
+        }
+
+        public async Task<FirewallOperationResult> BlockServersAsync(
+            string gameId,
+            string gameMode,
+            IReadOnlyList<ServerModel> servers,
+            CancellationToken cancellationToken = default)
+        {
+            await _operationLock.WaitAsync(cancellationToken);
             try
             {
-                INetFwPolicy2 firewallPolicy = GetFirewallPolicyApi();
-                INetFwRules firewallRules = firewallPolicy.Rules;
-
-                foreach (var serverModel in serverModels)
+                if (servers.Count == 0)
                 {
-                    string ruleName = GetFirewallRuleName(serverModel);
-                    RemoveFirewallRuleByName(firewallRules, ruleName);
+                    return new FirewallOperationResult { Succeeded = true, AttemptedCount = 0, SucceededCount = 0 };
                 }
+
+                if (!_policyAdapter.IsFirewallAvailable())
+                {
+                    return new FirewallOperationResult
+                    {
+                        Succeeded = false,
+                        AttemptedCount = servers.Count,
+                        ErrorMessage = "Windows Firewall COM interface is unavailable."
+                    };
+                }
+
+                var failedItems = new List<FirewallItemError>();
+                int succeededCount = 0;
+
+                foreach (ServerModel server in servers)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    string serverKey = GetServerKey(server);
+                    IReadOnlyList<string> validIps = _ownershipService.ValidateAndNormalizeIpv4Addresses(
+                        server.RelayModels.Select(r => r.IPv4));
+
+                    if (validIps.Count == 0)
+                    {
+                        failedItems.Add(new FirewallItemError(serverKey, "No valid IPv4 relay addresses were provided."));
+                        continue;
+                    }
+
+                    string ruleName = _ownershipService.BuildRuleName(gameId, serverKey);
+                    string groupName = _ownershipService.BuildRuleGroup();
+                    string description = _ownershipService.BuildRuleDescription(gameId, gameMode, serverKey);
+
+                    try
+                    {
+                        _policyAdapter.AddOrReplaceOutboundBlockRule(new WindowsFirewallRuleEntry
+                        {
+                            Name = ruleName,
+                            Grouping = groupName,
+                            Description = description,
+                            RemoteAddresses = string.Join(",", validIps),
+                            Enabled = true,
+                            IsOutboundBlock = true
+                        });
+
+                        succeededCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        await _loggerService.LogErrorAsync($"Failed to add firewall rule for '{serverKey}'", ex.Message);
+                        failedItems.Add(new FirewallItemError(serverKey, ex.Message));
+                    }
+                }
+
+                bool allSucceeded = failedItems.Count == 0;
+                return new FirewallOperationResult
+                {
+                    Succeeded = allSucceeded,
+                    AttemptedCount = servers.Count,
+                    SucceededCount = succeededCount,
+                    FailedItems = failedItems,
+                    ErrorMessage = allSucceeded
+                        ? string.Empty
+                        : $"{failedItems.Count} of {servers.Count} server rules failed to apply."
+                };
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync(ex.Message);
-                throw;
+                await _loggerService.LogErrorAsync("Failed to block servers in Windows Firewall", ex.Message);
+                return new FirewallOperationResult
+                {
+                    Succeeded = false,
+                    AttemptedCount = servers.Count,
+                    ErrorMessage = ex.Message
+                };
             }
+            finally
+            {
+                _operationLock.Release();
+            }
+        }
+
+        public async Task<FirewallOperationResult> UnblockServersAsync(
+            string gameId,
+            string gameMode,
+            IReadOnlyList<ServerModel> servers,
+            CancellationToken cancellationToken = default)
+        {
+            await _operationLock.WaitAsync(cancellationToken);
+            try
+            {
+                if (servers.Count == 0)
+                {
+                    return new FirewallOperationResult { Succeeded = true, AttemptedCount = 0, SucceededCount = 0 };
+                }
+
+                if (!_policyAdapter.IsFirewallAvailable())
+                {
+                    return new FirewallOperationResult
+                    {
+                        Succeeded = false,
+                        AttemptedCount = servers.Count,
+                        ErrorMessage = "Windows Firewall COM interface is unavailable."
+                    };
+                }
+
+                IReadOnlyList<WindowsFirewallRuleEntry> currentRules = _policyAdapter.GetAllRules();
+                var ownedByName = currentRules
+                    .Select(entry => _ownershipService.TryParseOwnedRule(
+                        entry.Name,
+                        entry.Grouping,
+                        entry.Description,
+                        SplitAddresses(entry.RemoteAddresses),
+                        entry.Enabled,
+                        entry.IsOutboundBlock,
+                        out FirewallOwnershipRule? parsed) ? parsed : null)
+                    .Where(rule => rule != null)
+                    .ToDictionary(rule => rule!.RuleName, rule => rule!, StringComparer.OrdinalIgnoreCase);
+
+                var failedItems = new List<FirewallItemError>();
+                int succeededCount = 0;
+
+                foreach (ServerModel server in servers)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    string serverKey = GetServerKey(server);
+                    string canonicalRuleName = _ownershipService.BuildRuleName(gameId, serverKey);
+
+                    try
+                    {
+                        if (ownedByName.ContainsKey(canonicalRuleName))
+                        {
+                            _policyAdapter.RemoveRuleByName(canonicalRuleName);
+                        }
+                        else
+                        {
+                            // Fallback: match owned rule by explicit metadata when server key matches this game
+                            foreach (FirewallOwnershipRule candidate in ownedByName.Values.Where(r =>
+                                         r.GameId.Equals(gameId, StringComparison.OrdinalIgnoreCase) &&
+                                         r.ServerKey.Equals(serverKey, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                _policyAdapter.RemoveRuleByName(candidate.RuleName);
+                            }
+                        }
+
+                        succeededCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        await _loggerService.LogErrorAsync($"Failed to remove firewall rule for '{serverKey}'", ex.Message);
+                        failedItems.Add(new FirewallItemError(serverKey, ex.Message));
+                    }
+                }
+
+                bool allSucceeded = failedItems.Count == 0;
+                return new FirewallOperationResult
+                {
+                    Succeeded = allSucceeded,
+                    AttemptedCount = servers.Count,
+                    SucceededCount = succeededCount,
+                    FailedItems = failedItems,
+                    ErrorMessage = allSucceeded
+                        ? string.Empty
+                        : $"{failedItems.Count} of {servers.Count} server rules failed to remove."
+                };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await _loggerService.LogErrorAsync("Failed to unblock servers in Windows Firewall", ex.Message);
+                return new FirewallOperationResult
+                {
+                    Succeeded = false,
+                    AttemptedCount = servers.Count,
+                    ErrorMessage = ex.Message
+                };
+            }
+            finally
+            {
+                _operationLock.Release();
+            }
+        }
+
+        public async Task<IReadOnlyList<FirewallOwnershipRule>> GetOwnedRulesAsync(
+            bool includeLegacy = true,
+            CancellationToken cancellationToken = default)
+        {
+            await _operationLock.WaitAsync(cancellationToken);
+            try
+            {
+                if (!_policyAdapter.IsFirewallAvailable())
+                {
+                    return [];
+                }
+
+                return InspectOwnedRulesInternal(includeLegacy);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await _loggerService.LogErrorAsync("Failed to inspect Windows Firewall owned rules", ex.Message);
+                return [];
+            }
+            finally
+            {
+                _operationLock.Release();
+            }
+        }
+
+        public async Task<FirewallCleanupResult> RemoveAllOwnedRulesAsync(
+            bool includeLegacy = false,
+            CancellationToken cancellationToken = default)
+        {
+            await _operationLock.WaitAsync(cancellationToken);
+            try
+            {
+                if (!_policyAdapter.IsFirewallAvailable())
+                {
+                    return new FirewallCleanupResult
+                    {
+                        Succeeded = false,
+                        Errors = [new FirewallItemError("Firewall", "Windows Firewall COM interface is unavailable.")]
+                    };
+                }
+
+                IReadOnlyList<FirewallOwnershipRule> detected = InspectOwnedRulesInternal(includeLegacy: true);
+                var targets = new List<FirewallOwnershipRule>();
+                var ambiguousLegacy = new List<FirewallOwnershipRule>();
+
+                foreach (FirewallOwnershipRule rule in detected)
+                {
+                    if (rule.Origin == FirewallRuleOrigin.ServerPickerPlus)
+                    {
+                        targets.Add(rule);
+                    }
+                    else if (rule.Origin == FirewallRuleOrigin.LegacyServerPickerX)
+                    {
+                        if (includeLegacy && rule.PlatformIdentifier == "LegacyVerified")
+                        {
+                            targets.Add(rule);
+                        }
+                        else
+                        {
+                            ambiguousLegacy.Add(rule);
+                        }
+                    }
+                }
+
+                if (targets.Count == 0)
+                {
+                    return new FirewallCleanupResult
+                    {
+                        Succeeded = true,
+                        AlreadyAbsentCount = 1,
+                        AmbiguousLegacyRules = ambiguousLegacy
+                    };
+                }
+
+                var removed = new List<string>();
+                var errors = new List<FirewallItemError>();
+
+                foreach (FirewallOwnershipRule target in targets)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        if (_policyAdapter.RemoveRuleByName(target.RuleName))
+                        {
+                            removed.Add(target.RuleName);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        await _loggerService.LogErrorAsync($"Failed to remove owned rule '{target.RuleName}'", ex.Message);
+                        errors.Add(new FirewallItemError(target.RuleName, ex.Message));
+                    }
+                }
+
+                // Verify removal by inspecting remaining rules
+                HashSet<string> stillPresent = InspectOwnedRulesInternal(includeLegacy)
+                    .Select(r => r.RuleName)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string name in removed.Where(stillPresent.Contains))
+                {
+                    errors.Add(new FirewallItemError(name, "Rule remained present after removal attempt."));
+                }
+
+                return new FirewallCleanupResult
+                {
+                    Succeeded = errors.Count == 0,
+                    RemovedCount = removed.Count(name => !stillPresent.Contains(name)),
+                    FailedCount = errors.Count,
+                    RemovedRuleNames = removed.Where(name => !stillPresent.Contains(name)).ToList(),
+                    AmbiguousLegacyRules = ambiguousLegacy,
+                    Errors = errors
+                };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                await _loggerService.LogErrorAsync("Failed during application-scoped Windows Firewall cleanup", ex.Message);
+                return new FirewallCleanupResult
+                {
+                    Succeeded = false,
+                    Errors = [new FirewallItemError("Cleanup", ex.Message)]
+                };
+            }
+            finally
+            {
+                _operationLock.Release();
+            }
+        }
+
+        public async Task<FirewallCleanupResult> RemoveRulesByNamesAsync(
+            IReadOnlyList<string> ruleNames,
+            CancellationToken cancellationToken = default)
+        {
+            await _operationLock.WaitAsync(cancellationToken);
+            try
+            {
+                if (ruleNames.Count == 0)
+                {
+                    return new FirewallCleanupResult { Succeeded = true, AlreadyAbsentCount = 0 };
+                }
+
+                if (!_policyAdapter.IsFirewallAvailable())
+                {
+                    return new FirewallCleanupResult
+                    {
+                        Succeeded = false,
+                        Errors = [new FirewallItemError("Firewall", "Windows Firewall COM interface is unavailable.")]
+                    };
+                }
+
+                // Only permit removing rules verified as ServerPicker+ or legacy Server Picker X
+                HashSet<string> allowedNames = InspectOwnedRulesInternal(includeLegacy: true)
+                    .Select(r => r.RuleName)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var removed = new List<string>();
+                int alreadyAbsent = 0;
+                var errors = new List<FirewallItemError>();
+
+                foreach (string ruleName in ruleNames.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!allowedNames.Contains(ruleName))
+                    {
+                        alreadyAbsent++;
+                        continue;
+                    }
+
+                    try
+                    {
+                        if (_policyAdapter.RemoveRuleByName(ruleName))
+                        {
+                            removed.Add(ruleName);
+                        }
+                        else
+                        {
+                            alreadyAbsent++;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add(new FirewallItemError(ruleName, ex.Message));
+                    }
+                }
+
+                return new FirewallCleanupResult
+                {
+                    Succeeded = errors.Count == 0,
+                    RemovedCount = removed.Count,
+                    AlreadyAbsentCount = alreadyAbsent,
+                    FailedCount = errors.Count,
+                    RemovedRuleNames = removed,
+                    Errors = errors
+                };
+            }
+            finally
+            {
+                _operationLock.Release();
+            }
+        }
+
+        public Task<bool> IsFirewallAvailableAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(_policyAdapter.IsFirewallAvailable());
         }
 
         public async Task ResetFirewallAsync()
         {
-            var result = await _messageBoxService.ShowMessageBoxConfirmationAsync(
-                    _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
-                    _localizationService.GetLocaleValue("FirewallResetConfirmDialogue"),
-                    MsBox.Avalonia.Enums.Icon.Warning
-                );
+            bool confirmed = await _messageBoxService.ShowMessageBoxConfirmationAsync(
+                _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
+                _localizationService.GetLocaleValue("FirewallResetConfirmDialogue"),
+                Icon.Warning);
 
-            if (!result) return;
-
-            using Process process = _processService.CreateProcess("cmd.exe");
-
-            try
+            if (!confirmed)
             {
-                process.StartInfo.Arguments = $"/c {Path.Combine(Environment.SystemDirectory, "netsh.exe")} advfirewall reset";
+                return;
+            }
 
-                process.Start();
-                process.WaitForExit();
+            FirewallCleanupResult cleanup = await RemoveAllOwnedRulesAsync(includeLegacy: false);
+            if (!cleanup.Succeeded)
+            {
+                string detail = string.Join("; ", cleanup.Errors.Select(e => e.Message));
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(detail)
+                    ? "Failed to remove all application-owned firewall rules."
+                    : detail);
+            }
 
-                string stdOut = process.StandardOutput.ReadToEnd().Trim();
-                string stdErr = process.StandardError.ReadToEnd().Trim();
+            await _loggerService.LogInfoAsync($"Application-scoped firewall cleanup removed {cleanup.RemovedCount} rule(s).");
 
-                if (process.ExitCode > 0)
+            await _messageBoxService.ShowMessageBoxAsync(
+                _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
+                _localizationService.GetLocaleValue("FirewallResetSuccessDialogue"),
+                Icon.Success);
+        }
+
+        private List<FirewallOwnershipRule> InspectOwnedRulesInternal(bool includeLegacy)
+        {
+            var results = new List<FirewallOwnershipRule>();
+            foreach (WindowsFirewallRuleEntry entry in _policyAdapter.GetAllRules())
+            {
+                IReadOnlyList<string> addresses = SplitAddresses(entry.RemoteAddresses);
+                if (_ownershipService.TryParseOwnedRule(
+                        entry.Name,
+                        entry.Grouping,
+                        entry.Description,
+                        addresses,
+                        entry.Enabled,
+                        entry.IsOutboundBlock,
+                        out FirewallOwnershipRule? ownedRule) && ownedRule != null)
                 {
-                    await _loggerService.LogWarningAsync("StdOut: " + stdOut + " StdErr: " + stdErr);
+                    results.Add(ownedRule);
+                    continue;
                 }
 
-                await _messageBoxService.ShowMessageBoxAsync(
-                    _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
-                    _localizationService.GetLocaleValue("FirewallResetSuccessDialogue"),
-                    MsBox.Avalonia.Enums.Icon.Success
-                    );
+                if (includeLegacy &&
+                    _ownershipService.IsKnownLegacyRule(
+                        entry.Name,
+                        entry.Description,
+                        addresses,
+                        entry.IsOutboundBlock,
+                        out FirewallOwnershipRule? legacyRule) && legacyRule != null)
+                {
+                    results.Add(legacyRule);
+                }
             }
-            catch (Exception ex)
-            {
-                await _loggerService.LogErrorAsync(ex.Message);
-                throw;
-            }
+
+            return results;
         }
 
-        public INetFwPolicy2 GetFirewallPolicyApi()
-            => (INetFwPolicy2)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("E2B3C97F-6AE1-41AC-817A-F6F92166D7DD"))!)!;
-
-        public INetFwRule CreateFirewallRuleApi()
-            => (INetFwRule)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("2C5BC43E-3369-4C33-AB0C-BE9469677AF4"))!)!;
-
-        public string GetFirewallRuleName(ServerModel serverModel)
-            => _firewallRulePrefix + serverModel.Description.Replace(" ", "");
-
-        public void RemoveFirewallRuleByName(INetFwRules firewallRules, string ruleName)
+        private static string GetServerKey(ServerModel server)
         {
-            while (TryGetFirewallRule(firewallRules, ruleName) != null)
+            if (server.Name.Equals("cluster", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(server.Description))
             {
-                firewallRules.Remove(ruleName);
+                return server.Description;
             }
+
+            return !string.IsNullOrWhiteSpace(server.Name) ? server.Name : server.Description;
         }
 
-        public INetFwRule? TryGetFirewallRule(INetFwRules firewallRules, string ruleName)
+        private static IReadOnlyList<string> SplitAddresses(string? remoteAddresses)
         {
-            try 
+            if (string.IsNullOrWhiteSpace(remoteAddresses))
             {
-                return firewallRules.Item(ruleName);
-            } catch { 
-                return null;
+                return [];
             }
+
+            return remoteAddresses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }
     }
 }

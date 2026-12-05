@@ -12,6 +12,10 @@ namespace ServerPickerX.Models
 
         public bool IsClustered { get; set; }
 
+        public bool IsAllowList { get; set; }
+
+        public DateTime LastModifiedUtc { get; set; } = DateTime.UtcNow;
+
         public List<string> BlockedServerKeys { get; set; } = [];
 
         public override bool Equals(object? obj)

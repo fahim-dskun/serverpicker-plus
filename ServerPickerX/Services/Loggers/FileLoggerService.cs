@@ -1,37 +1,56 @@
+using ServerPickerX.Helpers;
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace ServerPickerX.Services.Loggers
 {
     public class FileLoggerService : ILoggerService
     {
-        private readonly string _logFilePath = AppDomain.CurrentDomain.BaseDirectory + "server_picker_x_log.txt";
+        private readonly SemaphoreSlim _writeLock = new(1, 1);
 
-        public async Task LogErrorAsync(string message, string? details = null)
+        public string LogFilePath => AppPaths.GetLogFilePath();
+
+        public Task LogErrorAsync(string message, string? details = null)
         {
             string logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] ERROR: {message}";
-
             if (!string.IsNullOrEmpty(details))
             {
                 logMessage += $" | Details: {details}";
             }
 
-            await File.AppendAllTextAsync(_logFilePath, logMessage + Environment.NewLine);
+            return WriteLineAsync(logMessage);
         }
 
-        public async Task LogInfoAsync(string message)
+        public Task LogInfoAsync(string message)
+            => WriteLineAsync($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] INFO: {message}");
+
+        public Task LogWarningAsync(string message)
+            => WriteLineAsync($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] WARNING: {message}");
+
+        private async Task WriteLineAsync(string line)
         {
-            string logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] INFO: {message}";
+            await _writeLock.WaitAsync();
+            try
+            {
+                string path = LogFilePath;
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
 
-            await File.AppendAllTextAsync(_logFilePath, logMessage + Environment.NewLine);
-        }
-
-        public async Task LogWarningAsync(string message)
-        {
-            string logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] WARNING: {message}";
-
-            await File.AppendAllTextAsync(_logFilePath, logMessage + Environment.NewLine);
+                await File.AppendAllTextAsync(path, line + Environment.NewLine);
+            }
+            catch
+            {
+                // Logging must never crash core operations
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
         }
     }
 }

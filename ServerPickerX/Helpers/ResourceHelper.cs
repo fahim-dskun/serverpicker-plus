@@ -1,15 +1,21 @@
 ﻿using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using System;
-using System.IO;
-using System.Reflection;
 
 namespace ServerPickerX.Helpers
 {
     public class ResourceHelper
     {
+        private static readonly string ResourceAssemblyName =
+            typeof(ResourceHelper).Assembly.GetName().Name ?? "ServerPickerPlus";
+
         public static Bitmap? LoadImageFromResource(string path)
         {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return null;
+            }
+
             try
             {
                 return new Bitmap(AssetLoader.Open(CreateResourceUriFromPath(path)));
@@ -20,18 +26,26 @@ namespace ServerPickerX.Helpers
             }
         }
 
-        // For avalonia resources, embedded resources may have different URI
-        public static Uri CreateResourceUriFromPath(string path)
+        public static bool ResourceExists(string path)
         {
-            var assemblyName = Assembly.GetEntryAssembly()?.GetName().Name;
-
-            // Use actual assembly name for designer previewer since it loads in a different context
-            if (assemblyName is "Avalonia.Designer.HostApp" or "AvaloniaUI.Previewer.HostApp")
+            if (string.IsNullOrWhiteSpace(path))
             {
-                assemblyName = "ServerPickerX";
+                return false;
             }
 
-            return new Uri($"avares://{assemblyName}/{path.TrimStart('/')}");
+            try
+            {
+                return AssetLoader.Exists(CreateResourceUriFromPath(path));
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static Uri CreateResourceUriFromPath(string path)
+        {
+            return new Uri($"avares://{ResourceAssemblyName}/{path.TrimStart('/')}");
         }
     }
 }
