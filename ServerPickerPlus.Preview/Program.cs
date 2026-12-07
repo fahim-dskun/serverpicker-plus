@@ -160,6 +160,7 @@ namespace ServerPickerPlus.Preview
 
                 JsonSetting settings = ServiceLocator.GetRequiredService<JsonSetting>();
                 settings.has_seen_first_launch_notice = true;
+                settings.has_seen_tutorial = true;
                 await settings.AddOrUpdatePresetAsync(new PresetModel
                 {
                     Name = "EU Core Low Ping",
@@ -322,6 +323,48 @@ namespace ServerPickerPlus.Preview
                     vm.IsLoadingServers = true;
                 });
                 await CaptureAsync("14_dashboard_loading_state.png");
+
+                // 12. Interactive Tutorial Prompt (Beta 2)
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.IsLoadingServers = false;
+                    vm.TutorialStepIndex = 0;
+                    vm.ShowTutorialDialog = true;
+                });
+                await CaptureAsync("16_tutorial_welcome.png");
+
+                // 13. Appearance Theme Previews (Royal Purple & Crisp Light)
+                await Dispatcher.UIThread.InvokeAsync(() => vm.ShowTutorialDialog = false);
+                await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Settings);
+                await vm.SelectSettingsCategoryCommand.ExecuteAsync(SettingsCategory.Appearance);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var purple = vm.AvailableThemes.FirstOrDefault(t => t.Id == "RoyalPurple");
+                    if (purple != null)
+                    {
+                        vm.SelectThemeCommand.Execute(purple);
+                    }
+                });
+                await CaptureAsync("17_appearance_purple.png");
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var light = vm.AvailableThemes.FirstOrDefault(t => t.Id == "CrispLight");
+                    if (light != null)
+                    {
+                        vm.SelectThemeCommand.Execute(light);
+                    }
+                });
+                await CaptureAsync("18_appearance_light.png");
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var oled = vm.AvailableThemes.FirstOrDefault(t => t.Id == "OledBlack");
+                    if (oled != null)
+                    {
+                        vm.SelectThemeCommand.Execute(oled);
+                    }
+                });
             }
             catch (Exception ex)
             {

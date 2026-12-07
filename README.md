@@ -6,7 +6,7 @@
   <br />
 
   <a href="https://github.com/fahim-dskun/serverpicker-plus/releases">
-    <strong>Download ServerPicker+ V1.0 Beta for Windows &amp; Linux (Experimental)</strong>
+    <strong>Download ServerPicker+ V1.0 Beta 2 for Windows &amp; Linux (Experimental)</strong>
   </a>
 
   <br />
@@ -52,11 +52,15 @@ It is free, open-source, and available for **Windows** and **Linux (experimental
 | ![Presets view showing saved server configurations, Allow/Block toggle checkboxes, and Save Server Changes controls](docs/screenshots/07_presets_view.png) | ![Network Diagnostics showing Internet, DNS, Gateway, Steam API, Firewall status, and Safe Repair tools](docs/screenshots/10_network_diagnostics.png) |
 
 <details>
-<summary>More screenshots: Appearance Settings, Tactile Audio, and Recovery</summary>
+<summary>More screenshots: Appearance Themes, Tutorial Tour, Tactile Audio, and Recovery</summary>
 
-| Appearance & Spotlight Settings | Tactile Audio Settings | Safe Recovery |
+| Appearance & Theme Selector | Royal Purple & Crisp Light Themes | Quick Start Tutorial & Safe Recovery |
 | :---: | :---: | :---: |
-| ![Appearance settings with list density, spotlight toggle, glow intensity slider percentage readout, and reduced motion](docs/screenshots/08_settings_appearance.png) | ![Audio settings with sound toggle, 30 percent default volume slider, Preview Sound button, and Restore Defaults](docs/screenshots/09_settings_audio.png) | ![Recovery screen with impact preview, scoped firewall cleanup options, and session activity log](docs/screenshots/11_recovery.png) |
+| ![Appearance settings with 7 selectable color themes, list density, spotlight toggle, and reduced motion](docs/screenshots/08_settings_appearance.png) | ![ServerPicker+ running Royal Purple theme](docs/screenshots/17_appearance_purple.png) | ![ServerPicker+ Quick Start interactive tutorial welcome prompt](docs/screenshots/16_tutorial_welcome.png) |
+
+| Crisp Light Theme | Tactile Audio Settings | Safe Recovery |
+| :---: | :---: | :---: |
+| ![ServerPicker+ running Crisp Light theme](docs/screenshots/18_appearance_light.png) | ![Audio settings with sound toggle, 30 percent default volume slider, Preview Sound button, and Restore Defaults](docs/screenshots/09_settings_audio.png) | ![Recovery screen with impact preview, scoped firewall cleanup options, and session activity log](docs/screenshots/11_recovery.png) |
 
 </details>
 
@@ -106,20 +110,23 @@ Rather than letting players connect straight to a game server's private IP addre
 
 The original **Server Picker X** by `FN-FAL113` already provides the core idea: cross-platform Windows and Linux server blocking, ping/packet-loss checks, server clustering, presets, localization, and SDR support for CS2, Deadlock, Marathon, THE FINALS, and CS2 Perfect World.
 
-**ServerPicker+ V1.0 Beta** (`1.0.0-beta.1`) keeps that foundation intact and builds a thoroughly modernized desktop experience on top of it:
+**ServerPicker+ V1.0 Beta 2** (`1.0.0-beta.2`) keeps that foundation intact and builds a thoroughly modernized desktop experience on top of it:
 
-### Completely redesigned interface
-- Pure OLED black layout designed to be easy on the eyes in dark rooms
+### Customizable themes & redesigned interface
+- Starts with a pure **True OLED Black** layout by default, plus **6 built-in themes** (**Graphite Dark**, **Crisp Light**, **Royal Purple**, **Cobalt Blue**, **Emerald Forest**, and **Crimson Ember**) under **Settings → Appearance**
 - Visual four-game picker right at launch, plus CS2 Perfect World clearly accessible underneath
 - Left navigation rail (`Servers`, `Presets`, `Settings`, `Switch Game`) and responsive layouts for smaller windows
-- Original ServerPicker+ logo, application icon, and light/dark-aware tray icon
+- Guided **Quick Start Tutorial** after closing the first-launch notice (Skip or Continue through a 4-step walkthrough; replayable anytime in **Settings → General**)
 
-### Interactive server selection
+### Interactive server selection & right-click shortcuts
 - Cursor-following spotlight highlight along card borders and crisp selection outlines
 - Clear distinction between *selecting a row to work with* and *whether that region is currently Blocked or Unblocked*
+- Color-coded **Block All (This Game)** and **Unblock All (This Game)** buttons right in the footer
+- **Right-click context menu** on any server row—including **Only use this server (block others)** to keep one server open and block every other region in a single action, plus quick Block, Unblock, Ping, and Pin toggles
 - Adjustable glow intensity (`10%–100%`), optional subtle game-specific lighting (off by default), and a **Reduced Motion** toggle
 
-### Easier custom presets
+### Easier custom presets & dashboard quick switcher
+- Top-right **Presets ▾** menu right on the Servers dashboard lets you apply any saved preset for the active game in one click or preview the **Low-Ping Preset (Auto)** top-3 recommendation
 - Save your current selection as either an **Allowed** list ("keep these open, block everything else") or a **Blocked** list ("block these, allow everything else") with an instant server-count preview
 - Edit presets directly, rename, duplicate, search, and import or export JSON backups
 - Unsaved-change detection warns you before leaving a modified preset, with **Save & Continue**, **Discard Changes**, or **Revert Changes**
@@ -169,7 +176,7 @@ Built for peace of mind:
 ### Windows (10 / 11, 64-bit)
 
 1. Open the **[ServerPicker+ Releases](https://github.com/fahim-dskun/serverpicker-plus/releases)** page.
-2. Download **`ServerPickerPlus-v1.0.0-beta.1-win-x64.zip`**. *(Optional: verify its checksum against `SHA256SUMS.txt`.)*
+2. Download **`ServerPickerPlus-v1.0.0-beta.2-win-x64.zip`**. *(Optional: verify its checksum against `SHA256SUMS.txt`.)*
 3. Right-click the ZIP file → **Extract All...** and extract the **entire folder** somewhere permanent (for example, `Documents\ServerPickerPlus\`).
    > Keep **`ServerPickerPlus.exe`**, the accompanying **`.dll` files** (`av_libglesv2.dll`, `libHarfBuzzSharp.dll`, `libSkiaSharp.dll`), and **`ServerDefinitions.json`** together in the same folder—moving the `.exe` out by itself will prevent the app from opening.
 4. Double-click **`ServerPickerPlus.exe`**.
@@ -181,8 +188,8 @@ Built for peace of mind:
 > **A note for Linux users:** Linux support is still experimental. The Linux version has been built successfully, but I primarily use Windows and haven't been able to thoroughly test it across different Linux distributions and desktop environments. If you're a Linux user or developer, feedback, bug reports, and contributions are welcome. If you encounter an issue, feel free to open a GitHub issue or submit a pull request, and I'll look into it.
 
 1. Open the **[ServerPicker+ Releases](https://github.com/fahim-dskun/serverpicker-plus/releases)** page.
-2. Download **`ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz`**.
-3. Extract the archive into a folder (`tar -xzf ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz`) keeping **`ServerPickerPlus`**, **`libHarfBuzzSharp.so`**, **`libSkiaSharp.so`**, **`ServerDefinitions.json`**, and **`RunServerPickerPlus.sh`** together.
+2. Download **`ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`**.
+3. Extract the archive into a folder (`tar -xzf ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`) keeping **`ServerPickerPlus`**, **`libHarfBuzzSharp.so`**, **`libSkiaSharp.so`**, **`ServerDefinitions.json`**, and **`RunServerPickerPlus.sh`** together.
 4. Make the launcher script executable if needed and run it:
    ```bash
    chmod +x RunServerPickerPlus.sh
@@ -201,10 +208,11 @@ Built for peace of mind:
 1. **Choose a game** on the home screen (`Counter-Strike 2`, `Deadlock`, `Marathon`, `THE FINALS`, or `CS2 Perfect World`).
 2. **Wait a moment for latency & firewall checks** to finish (or click **Refresh** anytime).
 3. **Click server rows to select them** — clicking a row checks its box so you can act on it, **it does not change your firewall yet**.
-4. **Apply your choice** using the bottom bar:
-   - Want to skip specific regions? Select those unwanted servers and click **Block Selected**.
-   - Prefer only 2 or 3 good servers? Select your favorite servers, click **+ Save as Preset**, leave **"Selected servers are ALLOWED"** checked, and click **Save & Apply**.
-   - Want to return to normal anytime? Click **Unblock All (This Game)** on the dashboard, or choose **Unblock and Exit** when closing the app.
+4. **Apply your choice** using the bottom bar, top-right **Presets ▾** menu, or right-click menu:
+   - Want to skip specific regions? Select those unwanted servers and click **Block Selected**, or click **Block All (This Game)** to block all regions and only unblock what you need.
+   - Prefer only 1 server right now? **Right-click** that server row and choose **Only use this server (block others)**.
+   - Prefer 2 or 3 good servers? Select your favorite servers, click **+ Save as Preset**, leave **"Selected servers are ALLOWED"** checked, and click **Save & Apply**—then switch presets anytime from **Presets ▾**.
+   - Want to return to normal anytime? Click **Unblock All (This Game)** in green on the dashboard, or choose **Unblock and Exit** when closing the app.
 
 ---
 
@@ -247,11 +255,11 @@ No. ServerPicker+ is an independent community open-source tool and has no affili
 Because the portable `.exe` is currently unsigned (open-source community builds don't include an expensive commercial EV code-signing certificate). Always download directly from this repository's official Releases page and verify `SHA256SUMS.txt` before running.
 
 ### Is Linux supported?
-Linux support is currently experimental via `ServerPickerPlus-v1.0.0-beta.1-linux-x64.tar.gz` and `./RunServerPickerPlus.sh` for 64-bit desktops using standard `iptables` (`sudo`). I primarily develop and test on Windows, so distribution-specific tray, audio, and `iptables` edge cases haven't been thoroughly tested across Linux desktop environments—feedback and PRs from Linux users are very welcome.
+Linux support is currently experimental via `ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz` and `./RunServerPickerPlus.sh` for 64-bit desktops using standard `iptables` (`sudo`). I primarily develop and test on Windows, so distribution-specific tray, audio, and `iptables` edge cases haven't been thoroughly tested across Linux desktop environments—feedback and PRs from Linux users are very welcome.
 
 ### How do I report a problem?
 Open an issue on the [GitHub Issues page](https://github.com/fahim-dskun/serverpicker-plus/issues) and include:
-- Your OS (e.g., Windows 11, Ubuntu 24.04) and ServerPicker+ version (`1.0.0-beta.1`)
+- Your OS (e.g., Windows 11, Ubuntu 24.04) and ServerPicker+ version (`1.0.0-beta.2`)
 - What you expected vs. what happened
 - Non-sensitive log entries from **Settings → About → Open Log Directory** (`logs\server_picker_plus_log.txt`, omitting any personal info)
 
@@ -278,7 +286,7 @@ Open an issue on the [GitHub Issues page](https://github.com/fahim-dskun/serverp
 
 ### Architecture & Config Locations
 - **UI & Pattern**: C# / `.NET 10`, **Avalonia UI 12**, **CommunityToolkit.Mvvm**, **Microsoft.Extensions.DependencyInjection**
-- **Firewall Ownership**: Explicit `ServerPickerPlus` rule naming, grouping, and `SP+|v1|` metadata on Windows; isolated `SERVERPICKER_PLUS` `iptables` chain on Linux. System-wide resets (`netsh advfirewall reset` / `iptables -F`) are never executed.
+- **Firewall Ownership**: Explicit `ServerPickerPlus` rule naming, grouping, and `SP+;v1;` metadata on Windows; isolated `SERVERPICKER_PLUS` `iptables` chain on Linux. System-wide resets (`netsh advfirewall reset` / `iptables -F`) are never executed.
 - **Audio Pipeline**: In-memory 16-bit PCM synthesis played through Windows `winmm.dll` (`waveOut`) with event synchronization, or `pw-play`/`paplay`/`aplay` on Linux.
 - **User Data Paths**: `%AppData%\ServerPickerPlus\` (Windows) or `~/.config/ServerPickerPlus/` (Linux) for `settings.json`, logs (`server_picker_plus_log.txt`), and backups.
 - **Automated Test Scope**: `ServerPickerX.Tests` exercises mocked firewall, settings, ping, diagnostics, lifecycle, audio, and versioning layers. See [`docs/TESTING.md`](docs/TESTING.md) for current verification status and critical safety checks.

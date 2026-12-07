@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 
 namespace ServerPickerX.Views.Shell
 {
@@ -7,6 +8,11 @@ namespace ServerPickerX.Views.Shell
         public ServersDashboardView()
         {
             InitializeComponent();
+        }
+
+        private void OnPresetsFlyoutItemClick(object? sender, RoutedEventArgs e)
+        {
+            PresetsFlyoutButton?.Flyout?.Hide();
         }
     }
 }
