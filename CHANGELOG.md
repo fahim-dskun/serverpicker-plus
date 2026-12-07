@@ -4,6 +4,16 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
+## [1.0.0-beta.2] - 2026-12-06 (`ServerPicker+ V1.0 Beta 2`)
+
+### Added
+- **Block All (This Game) & Color-Coded Footer Controls**: Added a red **Block All (This Game)** action button (guarded by the existing block-all confirmation prompt) alongside a green **Unblock All (This Game)** button in the dashboard action bar.
+- **Dashboard Quick Preset Switcher**: Replaced the single top-right `+ Low-Ping Preset` button with a **Presets ▾** flyout menu where players can apply any of their saved presets for the active game in one click, preview the **Low-Ping Preset (Auto)** top-3 recommendation, or jump straight to **Manage Presets**.
+- **Seven Appearance Themes**: Added live theme switching under **Settings → Appearance** (`True OLED Black` default, `Graphite Dark`, `Crisp Light`, `Royal Purple`, `Cobalt Blue`, `Emerald Forest`, and `Crimson Ember`), persisted in `appearance_theme` (`settings.json`) and wired dynamically across controls, converters, spotlight rims, and overlays.
+- **Right-Click Server Context Menu (`Only use this server (block others)`)**: Right-clicking any server row now offers **Only use this server (block others)** (keeps the chosen region unblocked and blocks all remaining servers for the active game), plus **Block this server**, **Unblock this server**, **Ping server**, and **Toggle pin favorite**.
+- **Interactive Quick Start Tutorial**: Dismissing the administrator/first-launch notice now presents an interactive welcome prompt where users can choose **Skip Tutorial** or **Continue** through a 4-step walkthrough covering server selection, presets, themes, and safe diagnostics/recovery (also replayable anytime via **Settings → General → Replay Tutorial**).
+- **Expanded Automated Regression Suite (`81` unit tests)**: Added unit tests covering `BlockAll`, solo-server right-click filtering (`UseOnlyThisServerCommand`), tutorial state/persistence (`has_seen_tutorial`), live theme selection/persistence (`appearance_theme`), and dashboard preset switching.
+
 ## [1.0.0-beta.1] - 2026-12-05 (`ServerPicker+ V1.0 Beta`)
 
 ### Fixed

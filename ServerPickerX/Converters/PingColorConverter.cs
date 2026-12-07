@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using System;
@@ -7,21 +9,30 @@ namespace ServerPickerX.Converters
 {
     public class PingColorConverter : IValueConverter
     {
-        public object? Convert(object? value, Type targetType,
-            object? parameter, System.Globalization.CultureInfo culture)
+        public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            string str = value as string ?? "0ms";
-            if (double.TryParse(str.Replace("ms", ""), NumberStyles.Any, culture, out double val))
+            string str = value as string ?? string.Empty;
+            if (double.TryParse(str.Replace("ms", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(), NumberStyles.Any, culture, out double val))
             {
-                if (val <= 75) return Brushes.LimeGreen;
-                if (val <= 150) return Brushes.Orange;
-                return Brushes.Red;
+                if (val <= 75) return ResolveBrush("SemanticGreenBrush", Brushes.LimeGreen);
+                if (val <= 150) return ResolveBrush("SemanticAmberBrush", Brushes.Orange);
+                return ResolveBrush("SemanticRedBrush", Brushes.Red);
             }
-            return Brushes.White;
+
+            return ResolveBrush("OledTextMutedBrush", Brushes.Gray);
         }
 
-        public object? ConvertBack(object? value, Type targetType,
-            object? parameter, System.Globalization.CultureInfo culture)
+        private static IBrush ResolveBrush(string resourceKey, IBrush fallback)
+        {
+            if (Application.Current?.TryFindResource(resourceKey, out object? res) == true && res is IBrush brush)
+            {
+                return brush;
+            }
+
+            return fallback;
+        }
+
+        public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
             throw new NotImplementedException("Not implemented.");
         }

@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using Moq;
 using ServerPickerX.Helpers;
 using ServerPickerX.Models;
@@ -13,6 +14,7 @@ using ServerPickerX.Services.Processes;
 using ServerPickerX.Services.Recovery;
 using ServerPickerX.Services.Servers;
 using ServerPickerX.Services.SystemFirewalls;
+using ServerPickerX.Services.Themes;
 using ServerPickerX.Services.Versions;
 using ServerPickerX.Settings;
 using ServerPickerX.ViewModels;
@@ -538,6 +540,150 @@ namespace ServerPickerX.Tests.ViewModels
             Assert.Contains(vm.Toasts, t => t.Title == "Preset Apply Failed" && t.Severity == ToastSeverity.Error);
             Assert.DoesNotContain(vm.Toasts, t => t.Title == "Preset Applied");
             audio.Verify(a => a.Play(TactileSoundKind.Error), Times.Once);
+        }
+
+        [Fact]
+        public async Task BlockAllCommand_OpensConfirmDialog_AndBlocksAllServersOnConfirm()
+        {
+            var (vm, _, _, _) = CreateShell();
+            await vm.InitializeAsync();
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
+
+            Assert.True(vm.CanBlockAll);
+            Assert.True(vm.BlockAllCommand.CanExecute(null));
+
+            vm.BlockAllCommand.Execute(null);
+            Assert.True(vm.ShowBlockAllConfirmDialog);
+            Assert.Equal(0, vm.BlockedServerCount);
+
+            await vm.ConfirmBlockAllCommand.ExecuteAsync(null);
+
+            Assert.False(vm.ShowBlockAllConfirmDialog);
+            Assert.Equal(vm.TotalServerCount, vm.BlockedServerCount);
+            Assert.Equal(0, vm.UnblockedServerCount);
+        }
+
+        [Fact]
+        public async Task UseOnlyThisServerCommand_UnblocksTarget_AndBlocksAllOtherServers()
+        {
+            var (vm, _, settings, audio) = CreateShell();
+            await vm.InitializeAsync();
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
+
+            ServerModel target = vm.AllServers[0];
+            target.IsSelected = true;
+            await vm.BlockSelectedCommand.ExecuteAsync(null);
+            Assert.Equal(ServerFirewallState.Blocked, target.FirewallState);
+
+            vm.ActivePresetName = "Some Previous Preset";
+            audio.Invocations.Clear();
+
+            await vm.UseOnlyThisServerCommand.ExecuteAsync(target);
+
+            Assert.Equal(ServerFirewallState.Unblocked, target.FirewallState);
+            Assert.All(vm.AllServers.Where(s => !ReferenceEquals(s, target)),
+                other => Assert.Equal(ServerFirewallState.Blocked, other.FirewallState));
+            Assert.Equal(1, vm.UnblockedServerCount);
+            Assert.Equal(vm.TotalServerCount - 1, vm.BlockedServerCount);
+            Assert.Equal("None", vm.ActivePresetName);
+            Assert.True(string.IsNullOrEmpty(settings.GetLastSelectedPresetNameByGameMode()));
+            audio.Verify(a => a.Play(TactileSoundKind.Confirm), Times.Once);
+        }
+
+        [Fact]
+        public async Task DismissFirstLaunchNotice_TriggersTutorialPrompt_AndPersistsCompletion()
+        {
+            var (vm, _, settings, _) = CreateShell();
+            await vm.InitializeAsync();
+
+            Assert.True(vm.ShowFirstLaunchNotice);
+            Assert.False(vm.ShowTutorialDialog);
+
+            // Closing the admin/first-launch notice offers Skip Tutorial or Continue
+            await vm.DismissFirstLaunchNoticeCommand.ExecuteAsync(null);
+
+            Assert.False(vm.ShowFirstLaunchNotice);
+            Assert.True(vm.ShowTutorialDialog);
+            Assert.True(vm.IsTutorialWelcomeStep);
+            Assert.Equal(0, vm.TutorialStepIndex);
+
+            // Continuing walks through steps 1..4 and finishes
+            vm.StartTutorialCommand.Execute(null);
+            Assert.True(vm.IsTutorialGuidedStep);
+            Assert.Equal(1, vm.TutorialStepIndex);
+
+            await vm.NextTutorialStepCommand.ExecuteAsync(null);
+            Assert.Equal(2, vm.TutorialStepIndex);
+
+            vm.PreviousTutorialStepCommand.Execute(null);
+            Assert.Equal(1, vm.TutorialStepIndex);
+
+            await vm.SkipTutorialCommand.ExecuteAsync(null);
+            Assert.False(vm.ShowTutorialDialog);
+            Assert.True(settings.has_seen_tutorial);
+
+            // Re-dismissing notice afterwards no longer auto-opens tutorial
+            vm.ShowFirstLaunchNotice = true;
+            await vm.DismissFirstLaunchNoticeCommand.ExecuteAsync(null);
+            Assert.False(vm.ShowTutorialDialog);
+
+            // Can still be replayed manually from Settings
+            vm.OpenTutorialPromptCommand.Execute(null);
+            Assert.True(vm.ShowTutorialDialog);
+            Assert.True(vm.IsTutorialWelcomeStep);
+        }
+
+        [Fact]
+        public async Task SelectThemeCommand_SwitchesThemesUpdatesSpotlightAndPersists()
+        {
+            var (vm, _, settings, audio) = CreateShell();
+            await vm.InitializeAsync();
+
+            Assert.Equal("OledBlack", vm.SelectedThemeOption.Id);
+            Assert.Equal(Colors.White, vm.ActiveGameSpotlightColor);
+
+            AppThemeOption? lightTheme = vm.AvailableThemes.FirstOrDefault(t => t.Id == "CrispLight");
+            AppThemeOption? purpleTheme = vm.AvailableThemes.FirstOrDefault(t => t.Id == "RoyalPurple");
+            Assert.NotNull(lightTheme);
+            Assert.NotNull(purpleTheme);
+
+            vm.SelectThemeCommand.Execute(lightTheme);
+
+            Assert.Equal("CrispLight", vm.SelectedThemeOption.Id);
+            Assert.Equal("CrispLight", settings.appearance_theme);
+            Assert.True(lightTheme!.IsSelectedTheme);
+            Assert.DoesNotContain(vm.AvailableThemes.Where(t => t.Id != "CrispLight"), t => t.IsSelectedTheme);
+            Assert.Equal(Color.Parse(lightTheme.SpotlightHex), vm.ActiveGameSpotlightColor);
+            audio.Verify(a => a.Play(TactileSoundKind.Toggle), Times.Once);
+
+            vm.SelectThemeCommand.Execute(purpleTheme);
+            Assert.Equal("RoyalPurple", vm.SelectedThemeOption.Id);
+            Assert.Equal("RoyalPurple", settings.appearance_theme);
+            Assert.True(purpleTheme!.IsSelectedTheme);
+        }
+
+        [Fact]
+        public async Task ApplyPresetFromDashboardCommand_AppliesSavedPresetFromDropdown()
+        {
+            var (vm, _, _, _) = CreateShell();
+            await vm.InitializeAsync();
+            await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
+
+            ServerModel allowedServer = vm.AllServers[0];
+            allowedServer.IsSelected = true;
+            vm.NewPresetNameInput = "Solo EU Dropdown";
+            vm.SavePresetSelectionAsAllowed = true;
+            await vm.SavePresetOnlyCommand.ExecuteAsync(null);
+
+            Assert.True(vm.HasSavedPresets);
+            Assert.Single(vm.Presets);
+            Assert.Equal("None", vm.ActivePresetName);
+
+            await vm.ApplyPresetFromDashboardCommand.ExecuteAsync(vm.Presets[0]);
+
+            Assert.Equal("Solo EU Dropdown", vm.ActivePresetName);
+            Assert.Equal(ServerFirewallState.Unblocked, allowedServer.FirewallState);
+            Assert.Equal(vm.TotalServerCount - 1, vm.BlockedServerCount);
         }
     }
 }

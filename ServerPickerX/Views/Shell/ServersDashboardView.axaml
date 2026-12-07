@@ -20,8 +20,8 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <!-- Game Header & Explicit Non-Overlapping Counts -->
         <Border Grid.Row="0"
-                Background="{StaticResource OledShellBrush}"
-                BorderBrush="{StaticResource OledBorderBrush}"
+                Background="{DynamicResource OledShellBrush}"
+                BorderBrush="{DynamicResource OledBorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="20,13">
             <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
@@ -43,52 +43,52 @@
                     <TextBlock Text="{Binding ActiveGameDisplayName}"
                                FontSize="17"
                                FontWeight="SemiBold"
-                               Foreground="{StaticResource OledTextPrimaryBrush}" />
-                    <Border Background="#151515"
-                            BorderBrush="#262626"
+                               Foreground="{DynamicResource OledTextPrimaryBrush}" />
+                    <Border Background="{DynamicResource OledBadgeBgBrush}"
+                            BorderBrush="{DynamicResource OledBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="999"
                             Padding="9,2"
                             VerticalAlignment="Center">
-                        <TextBlock FontSize="11" Foreground="{StaticResource OledTextSecondaryBrush}">
-                            <Run Text="Preset: " />
-                            <Run Text="{Binding ActivePresetName}" FontWeight="SemiBold" Foreground="#F5F5F5" />
-                        </TextBlock>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Preset: " FontSize="11" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                            <TextBlock Text="{Binding ActivePresetName}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OledTextPrimaryBrush}" />
+                        </StackPanel>
                     </Border>
                 </StackPanel>
 
                 <!-- Consistent Non-Overlapping Counters (hidden while loading or in error state) -->
                 <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,6,12,0" IsVisible="{Binding ShowDashboardCounters}">
-                    <TextBlock FontSize="12" Foreground="{StaticResource OledTextSecondaryBrush}" Margin="0,0,10,0">
-                        <Run Text="Total " />
-                        <Run Text="{Binding TotalServerCount}" FontWeight="SemiBold" Foreground="#F5F5F5" />
-                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+                        <TextBlock Text="Total " FontSize="12" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                        <TextBlock Text="{Binding TotalServerCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource OledTextPrimaryBrush}" />
+                    </StackPanel>
                     <TextBlock FontSize="12"
-                               Foreground="{StaticResource SemanticGreenBrush}"
+                               Foreground="{DynamicResource SemanticGreenBrush}"
                                Margin="0,0,10,0"
                                ToolTip.Tip="Unblocked means no ServerPicker+-managed firewall block is active (external policies may still apply).">
                         <Run Text="· Unblocked " />
                         <Run Text="{Binding UnblockedServerCount}" FontWeight="SemiBold" />
                     </TextBlock>
-                    <TextBlock FontSize="12" Foreground="{StaticResource SemanticRedBrush}" Margin="0,0,10,0">
+                    <TextBlock FontSize="12" Foreground="{DynamicResource SemanticRedBrush}" Margin="0,0,10,0">
                         <Run Text="· Blocked " />
                         <Run Text="{Binding BlockedServerCount}" FontWeight="SemiBold" />
                     </TextBlock>
                     <TextBlock FontSize="12"
                                IsVisible="{Binding PartiallyBlockedServerCount}"
-                               Foreground="{StaticResource SemanticAmberBrush}"
+                               Foreground="{DynamicResource SemanticAmberBrush}"
                                Margin="0,0,10,0">
                         <Run Text="· Partial " />
                         <Run Text="{Binding PartiallyBlockedServerCount}" FontWeight="SemiBold" />
                     </TextBlock>
                     <TextBlock FontSize="12"
                                IsVisible="{Binding UnknownFirewallCount}"
-                               Foreground="{StaticResource OledTextMutedBrush}"
+                               Foreground="{DynamicResource OledTextMutedBrush}"
                                Margin="0,0,10,0">
                         <Run Text="· Unknown " />
                         <Run Text="{Binding UnknownFirewallCount}" FontWeight="SemiBold" />
                     </TextBlock>
-                    <TextBlock FontSize="12" Foreground="{StaticResource OledTextPrimaryBrush}">
+                    <TextBlock FontSize="12" Foreground="{DynamicResource OledTextPrimaryBrush}">
                         <Run Text="· Selected " />
                         <Run Text="{Binding SelectedServerCount}" FontWeight="SemiBold" />
                     </TextBlock>
@@ -99,21 +99,122 @@
                             Orientation="Horizontal"
                             Spacing="6"
                             VerticalAlignment="Center">
-                    <Button Classes="oled-btn"
-                            Command="{Binding OpenRecommendedLowPingPresetDialogCommand}"
+                    <Button x:Name="PresetsFlyoutButton"
+                            Classes="oled-btn"
                             IsEnabled="{Binding IsDashboardReady}"
-                            ToolTip.Tip="Preview a recommended preset keeping the 3 lowest-latency servers allowed (does not apply automatically)">
+                            ToolTip.Tip="Apply a saved preset for this game or preview Auto Low-Ping recommendations">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{StaticResource IconSparkle}" Width="13" Height="13" Foreground="{StaticResource OledTextSecondaryBrush}" />
-                            <TextBlock Text="Low-Ping Preset" FontSize="12" VerticalAlignment="Center" />
+                            <PathIcon Data="{StaticResource IconPresets}" Width="13" Height="13" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                            <TextBlock Text="Presets" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="▾" FontSize="10" Foreground="{DynamicResource OledTextMutedBrush}" VerticalAlignment="Center" Margin="1,0,0,0" />
                         </StackPanel>
+                        <Button.Flyout>
+                            <Flyout FlyoutPresenterClasses="oled-flyout" Placement="BottomEdgeAlignedRight">
+                                <StackPanel MinWidth="268" MaxWidth="330" Spacing="8">
+                                    <TextBlock Text="QUICK PRESET SWITCHER"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource OledTextMutedBrush}" />
+
+                                    <Button Classes="oled-btn"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Command="{Binding OpenRecommendedLowPingPresetDialogCommand}"
+                                            Click="OnPresetsFlyoutItemClick">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <PathIcon Grid.Column="0"
+                                                      Data="{StaticResource IconSparkle}"
+                                                      Width="13"
+                                                      Height="13"
+                                                      Margin="0,0,8,0"
+                                                      Foreground="{DynamicResource SemanticGreenBrush}"
+                                                      VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <TextBlock Text="Low-Ping Preset (Auto)"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource OledTextPrimaryBrush}" />
+                                                <TextBlock Text="Preview top 3 lowest-latency servers"
+                                                           FontSize="10.5"
+                                                           Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+
+                                    <Separator Background="{DynamicResource OledBorderBrush}" Height="1" />
+
+                                    <TextBlock Text="SAVED PRESETS (THIS GAME)"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource OledTextMutedBrush}" />
+
+                                    <TextBlock Text="No saved presets for this game yet. Select servers and click Save as Preset below."
+                                               IsVisible="{Binding HasNoSavedPresets}"
+                                               FontSize="11.5"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource OledTextSecondaryBrush}"
+                                               Margin="2,2" />
+
+                                    <ScrollViewer MaxHeight="220"
+                                                  IsVisible="{Binding HasSavedPresets}"
+                                                  VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding Presets}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:PresetModel">
+                                                    <Button Classes="oled-btn"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Margin="0,0,0,4"
+                                                            Command="{Binding $parent[ItemsControl].((vm:MainShellViewModel)DataContext).ApplyPresetFromDashboardCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            Click="OnPresetsFlyoutItemClick">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <TextBlock Grid.Column="0"
+                                                                       Text="{Binding Name}"
+                                                                       FontSize="12"
+                                                                       FontWeight="Medium"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource OledTextPrimaryBrush}" />
+                                                            <Border Grid.Column="1"
+                                                                    Background="{DynamicResource OledBadgeBgBrush}"
+                                                                    BorderBrush="{DynamicResource OledBorderBrush}"
+                                                                    BorderThickness="1"
+                                                                    CornerRadius="4"
+                                                                    Padding="6,1"
+                                                                    Margin="8,0,0,0"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock FontSize="10.5" Foreground="{DynamicResource OledTextSecondaryBrush}">
+                                                                    <Run Text="{Binding BlockedServerKeys.Count}" />
+                                                                    <Run Text=" blocked" />
+                                                                </TextBlock>
+                                                            </Border>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+
+                                    <Separator Background="{DynamicResource OledBorderBrush}" Height="1" />
+
+                                    <Button Classes="oled-btn"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Command="{Binding OpenPresetsManagerCommand}"
+                                            Click="OnPresetsFlyoutItemClick">
+                                        <TextBlock Text="Manage Presets →" FontSize="11.5" />
+                                    </Button>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
                     </Button>
                     <Button Classes="oled-btn"
                             Command="{Binding ToggleClusterModeCommand}"
                             IsEnabled="{Binding !IsBusyOperation}"
                             ToolTip.Tip="Toggle between individual POP servers and regional clusters">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{StaticResource IconLayers}" Width="13" Height="13" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                            <PathIcon Data="{StaticResource IconLayers}" Width="13" Height="13" Foreground="{DynamicResource OledTextSecondaryBrush}" />
                             <Panel>
                                 <TextBlock FontSize="12" Text="Clustered" IsVisible="{Binding IsClustered}" />
                                 <TextBlock FontSize="12" Text="Individual" IsVisible="{Binding !IsClustered}" />
@@ -132,7 +233,7 @@
                             Command="{Binding RefreshLatencyCommand}"
                             IsEnabled="{Binding IsDashboardReady}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{StaticResource IconRefresh}" Width="13" Height="13" Foreground="{StaticResource OledTextSecondaryBrush}" />
+                            <PathIcon Data="{StaticResource IconRefresh}" Width="13" Height="13" Foreground="{DynamicResource OledTextSecondaryBrush}" />
                             <TextBlock Text="Refresh" FontSize="12" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
@@ -142,8 +243,8 @@
 
         <!-- Search, Filter, Sort & Selection Toolbar -->
         <Border Grid.Row="1"
-                Background="{StaticResource OledCanvasBrush}"
-                BorderBrush="{StaticResource OledSubtleBorderBrush}"
+                Background="{DynamicResource OledCanvasBrush}"
+                BorderBrush="{DynamicResource OledSubtleBorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="20,9">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto">
@@ -174,24 +275,24 @@
         </Border>
 
         <!-- Main Server List / Loading / Error / Empty States -->
-        <Panel Grid.Row="2" Background="{StaticResource OledCanvasBrush}">
+        <Panel Grid.Row="2" Background="{DynamicResource OledCanvasBrush}">
             <!-- Loading State -->
             <StackPanel IsVisible="{Binding IsLoadingServers}"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
                         Spacing="12">
-                <ProgressBar IsIndeterminate="True" Width="220" Height="3" Foreground="#E5E5E5" />
+                <ProgressBar IsIndeterminate="True" Width="220" Height="3" Foreground="{DynamicResource OledAccentBrush}" />
                 <TextBlock Text="Loading Steam Datagram Relay servers..."
                            FontSize="13"
-                           Foreground="{StaticResource OledTextSecondaryBrush}"
+                           Foreground="{DynamicResource OledTextSecondaryBrush}"
                            HorizontalAlignment="Center" />
             </StackPanel>
 
             <!-- Error / Offline State -->
             <Border IsVisible="{Binding HasServersLoadError}"
                     MaxWidth="460"
-                    Background="{StaticResource OledCardBrush}"
-                    BorderBrush="{StaticResource SemanticRedBorderBrush}"
+                    Background="{DynamicResource OledCardBrush}"
+                    BorderBrush="{DynamicResource SemanticRedBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="10"
                     Padding="24"
@@ -199,16 +300,16 @@
                     HorizontalAlignment="Center">
                 <StackPanel Spacing="12">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Data="{StaticResource IconShieldAlert}" Width="18" Height="18" Foreground="{StaticResource SemanticRedBrush}" />
+                        <PathIcon Data="{StaticResource IconShieldAlert}" Width="18" Height="18" Foreground="{DynamicResource SemanticRedBrush}" />
                         <TextBlock Text="Unable to load servers"
                                    FontSize="16"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource SemanticRedBrush}" />
+                                   Foreground="{DynamicResource SemanticRedBrush}" />
                     </StackPanel>
                     <TextBlock Text="{Binding ServersLoadError}"
                                FontSize="12.5"
                                TextWrapping="Wrap"
-                               Foreground="{StaticResource OledTextSecondaryBrush}" />
+                               Foreground="{DynamicResource OledTextSecondaryBrush}" />
                     <Button Classes="oled-primary-btn"
                             Content="Retry Connection"
                             HorizontalAlignment="Left"
@@ -224,11 +325,11 @@
                 <TextBlock Text="No servers match your current filter"
                            FontSize="15"
                            FontWeight="SemiBold"
-                           Foreground="{StaticResource OledTextPrimaryBrush}"
+                           Foreground="{DynamicResource OledTextPrimaryBrush}"
                            HorizontalAlignment="Center" />
                 <TextBlock Text="Clear the search query or switch the status filter back to All."
                            FontSize="12"
-                           Foreground="{StaticResource OledTextSecondaryBrush}"
+                           Foreground="{DynamicResource OledTextSecondaryBrush}"
                            HorizontalAlignment="Center" />
             </StackPanel>
 
@@ -252,12 +353,60 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
                                         Cursor="Hand"
+                                        Tag="{Binding $parent[UserControl].DataContext}"
                                         Command="{Binding $parent[UserControl].((vm:MainShellViewModel)DataContext).ToggleServerSelectionCommand}"
                                         CommandParameter="{Binding}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Only use this server (block others)"
+                                                      Command="{Binding $parent[Button].((vm:MainShellViewModel)Tag).UseOnlyThisServerCommand}"
+                                                      CommandParameter="{Binding}">
+                                                <MenuItem.Icon>
+                                                    <PathIcon Data="{StaticResource IconSparkle}" Width="13" Height="13" Foreground="{DynamicResource SemanticGreenBrush}" />
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Block this server"
+                                                      Command="{Binding $parent[Button].((vm:MainShellViewModel)Tag).BlockSingleServerCommand}"
+                                                      CommandParameter="{Binding}">
+                                                <MenuItem.Icon>
+                                                    <PathIcon Data="{StaticResource IconShieldBlock}" Width="13" Height="13" Foreground="{DynamicResource SemanticRedBrush}" />
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Unblock this server"
+                                                      Command="{Binding $parent[Button].((vm:MainShellViewModel)Tag).UnblockSingleServerCommand}"
+                                                      CommandParameter="{Binding}">
+                                                <MenuItem.Icon>
+                                                    <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="{DynamicResource SemanticGreenBrush}" />
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Ping server"
+                                                      Command="{Binding $parent[Button].((vm:MainShellViewModel)Tag).PingSingleServerCommand}"
+                                                      CommandParameter="{Binding}">
+                                                <MenuItem.Icon>
+                                                    <PathIcon Data="{StaticResource IconRefresh}" Width="12" Height="12" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Toggle pin favorite"
+                                                      Command="{Binding $parent[Button].((vm:MainShellViewModel)Tag).TogglePinServerCommand}"
+                                                      CommandParameter="{Binding}">
+                                                <MenuItem.Icon>
+                                                    <PathIcon Data="{StaticResource IconPin}" Width="12" Height="12" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
                                     <controls:SpotlightBorder
                                         CornerRadius="8"
                                         BorderThicknessValue="1"
                                         IsSelected="{Binding IsSelected}"
+                                        SurfaceBrush="{DynamicResource OledCardBrush}"
+                                        HoverSurfaceBrush="{DynamicResource OledHoverBrush}"
+                                        SelectedSurfaceBrush="{DynamicResource OledSelectedBrush}"
+                                        NormalBorderBrush="{DynamicResource OledBorderBrush}"
+                                        SelectedBorderBrush="{DynamicResource OledSelectedBorderBrush}"
+                                        SpotlightColor="{Binding $parent[UserControl].((vm:MainShellViewModel)DataContext).ActiveGameSpotlightColor}"
                                         IsGlowEnabled="{Binding $parent[UserControl].((vm:MainShellViewModel)DataContext).GlowEffectsEnabled}"
                                         GlowIntensity="{Binding $parent[UserControl].((vm:MainShellViewModel)DataContext).GlowIntensity}"
                                         AnimationsEnabled="{Binding $parent[UserControl].((vm:MainShellViewModel)DataContext).AnimationsEnabled}"
@@ -284,11 +433,11 @@
                                                     <PathIcon Data="{StaticResource IconPin}"
                                                               Width="13" Height="13"
                                                               IsVisible="{Binding IsPinned}"
-                                                              Foreground="#F5F5F5" />
+                                                              Foreground="{DynamicResource OledTextPrimaryBrush}" />
                                                     <PathIcon Data="{StaticResource IconPin}"
                                                               Width="13" Height="13"
                                                               IsVisible="{Binding !IsPinned}"
-                                                              Foreground="#4A4A4A" />
+                                                              Foreground="{DynamicResource OledPinInactiveBrush}" />
                                                 </Panel>
                                             </Button>
 
@@ -296,8 +445,8 @@
                                             <Border Grid.Column="2"
                                                     Width="32" Height="22"
                                                     CornerRadius="4"
-                                                    Background="#080808"
-                                                    BorderBrush="#222222"
+                                                    Background="{DynamicResource OledShellBrush}"
+                                                    BorderBrush="{DynamicResource OledBorderBrush}"
                                                     BorderThickness="1"
                                                     Margin="0,0,12,0"
                                                     VerticalAlignment="Center">
@@ -313,9 +462,9 @@
                                                     <TextBlock Text="{Binding Description}"
                                                                FontSize="13.5"
                                                                FontWeight="Medium"
-                                                               Foreground="{StaticResource OledTextPrimaryBrush}" />
-                                                    <Border Background="#181818"
-                                                            BorderBrush="#2A2A2A"
+                                                               Foreground="{DynamicResource OledTextPrimaryBrush}" />
+                                                    <Border Background="{DynamicResource OledElevatedBrush}"
+                                                            BorderBrush="{DynamicResource OledBorderBrush}"
                                                             BorderThickness="1"
                                                             CornerRadius="4"
                                                             Padding="6,1"
@@ -323,11 +472,11 @@
                                                         <TextBlock Text="{Binding Name}"
                                                                    FontSize="10.5"
                                                                    FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource OledTextSecondaryBrush}" />
+                                                                   Foreground="{DynamicResource OledTextSecondaryBrush}" />
                                                     </Border>
                                                     <Border IsVisible="{Binding IsRecommendedLowPing}"
-                                                            Background="#1B1B1B"
-                                                            BorderBrush="#3A3A3A"
+                                                            Background="{DynamicResource OledBadgeBgBrush}"
+                                                            BorderBrush="{DynamicResource OledActiveNavBorderBrush}"
                                                             BorderThickness="1"
                                                             CornerRadius="4"
                                                             Padding="6,1"
@@ -336,11 +485,11 @@
                                                         <TextBlock Text="Low Ping"
                                                                    FontSize="10"
                                                                    FontWeight="SemiBold"
-                                                                   Foreground="#E5E5E5" />
+                                                                   Foreground="{DynamicResource OledTextPrimaryBrush}" />
                                                     </Border>
                                                     <Border IsVisible="{Binding HasOverlappingRelays}"
-                                                            Background="#1AFBBF24"
-                                                            BorderBrush="#44FBBF24"
+                                                            Background="{DynamicResource SemanticAmberTintBrush}"
+                                                            BorderBrush="{DynamicResource SemanticAmberBorderBrush}"
                                                             BorderThickness="1"
                                                             CornerRadius="4"
                                                             Padding="6,1"
@@ -349,18 +498,19 @@
                                                         <TextBlock Text="Shared Relay"
                                                                    FontSize="10"
                                                                    FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource SemanticAmberBrush}" />
+                                                                   Foreground="{DynamicResource SemanticAmberBrush}" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding ReachabilityText}"
                                                            FontSize="11"
-                                                           Foreground="{StaticResource OledTextMutedBrush}" />
+                                                           Foreground="{DynamicResource OledTextMutedBrush}" />
                                             </StackPanel>
 
                                             <!-- Latency History Sparkline -->
                                             <controls:LatencySparkline Grid.Column="4"
                                                                        Width="38"
                                                                        Height="14"
+                                                                       StrokeBrush="{DynamicResource OledTextSecondaryBrush}"
                                                                        Samples="{Binding PingHistory}"
                                                                        VerticalAlignment="Center"
                                                                        ToolTip.Tip="Recent RTT latency history" />
@@ -375,7 +525,7 @@
                                                 <TextBlock Text="Latency"
                                                            FontSize="10"
                                                            HorizontalAlignment="Right"
-                                                           Foreground="{StaticResource OledTextMutedBrush}" />
+                                                           Foreground="{DynamicResource OledTextMutedBrush}" />
                                             </StackPanel>
 
                                             <!-- Packet Loss -->
@@ -388,7 +538,7 @@
                                                 <TextBlock Text="Loss"
                                                            FontSize="10"
                                                            HorizontalAlignment="Right"
-                                                           Foreground="{StaticResource OledTextMutedBrush}" />
+                                                           Foreground="{DynamicResource OledTextMutedBrush}" />
                                             </StackPanel>
 
                                             <!-- Explicit Firewall Status Pill -->
@@ -418,39 +568,61 @@
 
         <!-- Explicit Action Footer -->
         <Border Grid.Row="3"
-                Background="{StaticResource OledShellBrush}"
-                BorderBrush="{StaticResource OledBorderBrush}"
+                Background="{DynamicResource OledShellBrush}"
+                BorderBrush="{DynamicResource OledBorderBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="20,12">
             <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                <WrapPanel Grid.Column="0" Orientation="Horizontal">
                     <Button Classes="oled-danger-btn"
+                            Margin="0,0,6,0"
                             Command="{Binding BlockSelectedCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{StaticResource IconShieldBlock}" Width="13" Height="13" Foreground="{StaticResource SemanticRedBrush}" />
+                            <PathIcon Data="{StaticResource IconShieldBlock}" Width="13" Height="13" Foreground="{DynamicResource SemanticRedBrush}" />
                             <TextBlock Text="Block Selected" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button Classes="oled-success-btn"
+                            Margin="0,0,10,0"
                             Command="{Binding UnblockSelectedCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="{StaticResource SemanticGreenBrush}" />
+                            <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="{DynamicResource SemanticGreenBrush}" />
                             <TextBlock Text="Unblock Selected" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="oled-btn"
-                            Content="Unblock All (This Game)"
+                    <Border Width="1"
+                            Height="20"
+                            Background="{DynamicResource OledBorderBrush}"
+                            Margin="0,0,10,0"
+                            VerticalAlignment="Center" />
+                    <Button Classes="oled-danger-btn"
+                            Margin="0,0,6,0"
+                            Command="{Binding BlockAllCommand}"
+                            ToolTip.Tip="Block all available servers for the active game">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconShieldBlock}" Width="13" Height="13" Foreground="{DynamicResource SemanticRedBrush}" />
+                            <TextBlock Text="Block All (This Game)" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="oled-success-btn"
                             Command="{Binding UnblockAllCommand}"
-                            ToolTip.Tip="Remove ServerPicker+ firewall blocks for the active game only. Use Cleanup Banner or Recovery to remove rules across all games." />
-                </StackPanel>
+                            ToolTip.Tip="Remove ServerPicker+ firewall blocks for the active game only. Use Cleanup Banner or Recovery to remove rules across all games.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="{DynamicResource SemanticGreenBrush}" />
+                            <TextBlock Text="Unblock All (This Game)" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
 
                 <Button Grid.Column="1"
                         Classes="oled-primary-btn"
+                        Margin="10,0,0,0"
+                        VerticalAlignment="Center"
                         Command="{Binding OpenSavePresetDialogCommand}"
                         IsEnabled="{Binding IsDashboardReady}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" Foreground="#000000" />
-                        <TextBlock Text="Save as Preset" VerticalAlignment="Center" Foreground="#000000" />
+                        <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" Foreground="{DynamicResource OledPrimaryBtnFgBrush}" />
+                        <TextBlock Text="Save as Preset" VerticalAlignment="Center" Foreground="{DynamicResource OledPrimaryBtnFgBrush}" />
                     </StackPanel>
                 </Button>
             </Grid>

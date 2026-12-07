@@ -1,7 +1,9 @@
-using System;
-using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
+using System;
+using System.Globalization;
 
 namespace ServerPickerX.Converters
 {
@@ -9,14 +11,25 @@ namespace ServerPickerX.Converters
     {
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            string str = value as string ?? "0%";
-            if (double.TryParse(str.Replace("%", ""), NumberStyles.Any, culture, out double val))
+            string str = value as string ?? string.Empty;
+            if (double.TryParse(str.Replace("%", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(), NumberStyles.Any, culture, out double val))
             {
-                if (val < 5) return Brushes.LimeGreen;
-                if (val <= 20) return Brushes.Orange;
-                return Brushes.Red;
+                if (val < 5) return ResolveBrush("SemanticGreenBrush", Brushes.LimeGreen);
+                if (val <= 20) return ResolveBrush("SemanticAmberBrush", Brushes.Orange);
+                return ResolveBrush("SemanticRedBrush", Brushes.Red);
             }
-            return Brushes.White;
+
+            return ResolveBrush("OledTextMutedBrush", Brushes.Gray);
+        }
+
+        private static IBrush ResolveBrush(string resourceKey, IBrush fallback)
+        {
+            if (Application.Current?.TryFindResource(resourceKey, out object? res) == true && res is IBrush brush)
+            {
+                return brush;
+            }
+
+            return fallback;
         }
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

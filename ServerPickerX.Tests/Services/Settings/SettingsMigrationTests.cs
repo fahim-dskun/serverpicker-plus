@@ -53,6 +53,8 @@ namespace ServerPickerX.Tests.Services.Settings
             Assert.True(settings.audio_feedback_enabled);
             Assert.InRange(settings.audio_volume, 0.25, 0.35);
             Assert.Equal(0.30, settings.audio_volume, 2);
+            Assert.Equal("OledBlack", settings.appearance_theme);
+            Assert.False(settings.has_seen_tutorial);
         }
 
         [Fact]
@@ -69,7 +71,9 @@ namespace ServerPickerX.Tests.Services.Settings
                 glow_intensity = 0.55,
                 reduced_motion = true,
                 game_accent_lighting_enabled = true,
-                audio_volume = 0.15
+                audio_volume = 0.15,
+                appearance_theme = "RoyalPurple",
+                has_seen_tutorial = true
             };
 
             bool saved = await settings.SaveSettingsAsync();
@@ -87,6 +91,8 @@ namespace ServerPickerX.Tests.Services.Settings
             Assert.True(reloaded.reduced_motion);
             Assert.True(reloaded.game_accent_lighting_enabled);
             Assert.Equal(0.15, reloaded.audio_volume, 2);
+            Assert.Equal("RoyalPurple", reloaded.appearance_theme);
+            Assert.True(reloaded.has_seen_tutorial);
         }
 
         [Fact]

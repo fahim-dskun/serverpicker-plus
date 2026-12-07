@@ -28,8 +28,8 @@
         <PackageProjectUrl>https://github.com/fahim-dskun/serverpicker-plus</PackageProjectUrl>
         <RepositoryUrl>https://github.com/fahim-dskun/serverpicker-plus</RepositoryUrl>
         <ApplicationIcon>Assets\branding\app-icon.ico</ApplicationIcon>
-        <Version>1.0.0-beta.1</Version>
-        <InformationalVersion>1.0.0-beta.1</InformationalVersion>
+        <Version>1.0.0-beta.2</Version>
+        <InformationalVersion>1.0.0-beta.2</InformationalVersion>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <AssemblyVersion>1.0.0.0</AssemblyVersion>
         <FileVersion>1.0.0.0</FileVersion>
