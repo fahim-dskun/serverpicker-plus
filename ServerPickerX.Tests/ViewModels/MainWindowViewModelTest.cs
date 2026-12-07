@@ -141,7 +141,7 @@ namespace ServerPickerX.Tests.ViewModels
             await _vm.LoadServersAsync();
             _vm.PingServers(_vm.ServerModels);
 
-            await Task.Delay(70); // Pinging is done in parallel operation and is not awaited
+            await WaitUntilAsync(() => _vm.ServerModels[0].Status == "✅");
 
             // Assert
             Assert.NotEmpty(_vm.ServerModels);
@@ -168,7 +168,7 @@ namespace ServerPickerX.Tests.ViewModels
             _vm.SelectedDataGridServerModel = _vm.ServerModels[0];
             _vm.PingSelectedServer();
 
-            await Task.Delay(70); // Pinging is done in parallel operation and is not awaited
+            await WaitUntilAsync(() => _vm.ServerModels[0].Status == "✅");
 
             // Assert
             Assert.NotEmpty(_vm.ServerModels);
@@ -251,6 +251,7 @@ namespace ServerPickerX.Tests.ViewModels
 
             // Act
             await _vm.LoadServersAsync();
+            await WaitUntilAsync(() => _vm.ServerModels.All(s => s.Status == "✅"));
 
             ObservableCollection<ServerModel> selectedServers = [_vm.ServerModels[0], _vm.ServerModels[2]];
 
@@ -266,6 +267,7 @@ namespace ServerPickerX.Tests.ViewModels
                 .Returns(Task.CompletedTask);
 
             var result = await _vm.BlockSelectedAsync(selectedServers);
+            await WaitUntilAsync(() => _vm.ServerModels[0].Status == "❌" && _vm.ServerModels[2].Status == "❌");
 
             // Assert
             Assert.NotEmpty(_vm.ServerModels);
@@ -426,7 +428,7 @@ namespace ServerPickerX.Tests.ViewModels
             // Act
             var result = await _vm.PerformOperationAsync(true, serverModels);
 
-            await Task.Delay(70); // ping operations are fire-and-forget (background tasks)
+            await WaitUntilAsync(() => serverModels.All(srv => srv.Status == "❌"));
 
             // Assert
             Assert.True(result);
@@ -453,7 +455,7 @@ namespace ServerPickerX.Tests.ViewModels
             // Act
             var result = await _vm.PerformOperationAsync(false, serverModels);
 
-            await Task.Delay(70); // ping operations are fire-and-forget (background tasks)
+            await WaitUntilAsync(() => serverModels.All(srv => srv.Status == "✅"));
 
             // Assert
             Assert.True(result);
@@ -499,6 +501,15 @@ namespace ServerPickerX.Tests.ViewModels
                 )!;
 
             return prop?.GetValue(obj);
+        }
+
+        private static async Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 3000)
+        {
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            while (DateTime.UtcNow < deadline && !predicate())
+            {
+                await Task.Delay(15);
+            }
         }
     }
 }
