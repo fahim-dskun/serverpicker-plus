@@ -5,9 +5,9 @@
 | Check | Command | Scope & Status |
 |------|---------|----------------|
 | **Code Formatting** | `dotnet format ServerPickerX.slnx --verify-no-changes` & `ServerPickerX.Tests.slnx` | `0` formatting issues |
-| **Unit Tests** | `dotnet test ServerPickerX.Tests.slnx -c Debug` | **76 passed, 0 failed, 0 skipped** (mocked Windows/Linux firewall, ping, settings, audio, diagnostics, recovery, and SemVer versioning) |
+| **Unit Tests** | `dotnet test ServerPickerX.Tests.slnx -c Debug` | **81 passed, 0 failed, 0 skipped** (mocked Windows/Linux firewall, ping, settings, audio, diagnostics, recovery, themes, tutorial, and SemVer versioning) |
 | **Debug & Preview Builds** | `dotnet build ServerPickerX.slnx -c Debug --no-incremental` & `ServerPickerPlus.Preview` | `0` warnings, `0` errors |
-| **Self-Contained Publish** | `dotnet publish ServerPickerX.slnx -c Release -r win-x64` & `linux-x64` | Single-file binaries built and verified (`1.0.0-beta.1`) |
+| **Self-Contained Publish** | `dotnet publish ServerPickerX.slnx -c Release -r win-x64` & `linux-x64` | Single-file binaries built and verified (`1.0.0-beta.2`) |
 
 > Automated unit tests use mocked `IWindowsFirewallPolicyAdapter`, `IProcessService`, and simulated network probes. Passing mocked tests alone do **not** verify live OS firewall behavior.
 
@@ -29,7 +29,7 @@
   - Confirmed via `%APPDATA%\ServerPickerPlus\logs\server_picker_plus_log.txt` (`Value does not fall within the expected range.` when adding Windows Firewall rules).
   - Caused by pipe (`|`) characters in `FirewallOwnershipService.BuildRuleDescription()` (`SP+|v1|...`), which violates Microsoft's `INetFwRule::put_Description` API specification.
   - Fixed by switching structured metadata to `;` (`SP+;v1;...`) with safe escaping, pre-COM validation in `WindowsFirewallPolicyAdapter`, stricter fail-closed multi-signal ownership parsing, non-empty failure diagnostics naming the log file path, accurate `Unknown` status when inspection fails, and preset apply error checking.
-- **Windows Production Hands-On Check (`fahim-dskun`)**: Passed maintainer hands-on testing on Windows after fixing the COM pipe-character defect (`ServerPickerPlus-v1.0.0-beta.1-win-x64.zip`), UI responsiveness, custom artwork, audio feedback, and reduced footprint. Broader hardware, ISP, and multi-environment Windows coverage remains open during this public Beta.
+- **Windows Production Hands-On Check (`fahim-dskun`)**: Passed maintainer hands-on testing on Windows for V1.0 Beta 1 (`ServerPickerPlus-v1.0.0-beta.1-win-x64.zip`) after fixing the COM pipe-character defect, UI responsiveness, custom artwork, audio feedback, and reduced footprint. V1.0 Beta 2 (`1.0.0-beta.2`) extends the UI with `Block All (This Game)`, quick Presets switcher, multi-theme appearance switcher, right-click solo-server filtering, and an interactive tutorial verified via preview screenshots and automated tests. Broader hardware, ISP, and multi-environment Windows coverage remains ongoing during Beta.
 
 ---
 

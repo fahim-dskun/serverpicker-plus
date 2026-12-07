@@ -44,13 +44,15 @@ namespace ServerPickerX.Settings
 
         // Lifecycle & Startup Preferences
         public virtual bool has_seen_first_launch_notice { get; set; } = false;
+        public virtual bool has_seen_tutorial { get; set; } = false;
         public virtual bool remember_last_game { get; set; } = false;
         public virtual bool restore_last_preset_on_startup { get; set; } = false;
         public virtual string close_behavior { get; set; } = "Exit";
         public virtual bool unblock_on_exit { get; set; } = true;
         public virtual bool warn_before_exit_with_blocked_servers { get; set; } = true;
 
-        // Visual & Motion Preferences (True OLED Black, game-specific lighting OFF by default)
+        // Visual & Motion Preferences (True OLED Black default; multi-theme selectable)
+        public virtual string appearance_theme { get; set; } = "OledBlack";
         public virtual bool glow_effects_enabled { get; set; } = true;
         public virtual double glow_intensity { get; set; } = 0.75;
         public virtual bool animations_enabled { get; set; } = true;
@@ -235,11 +237,13 @@ namespace ServerPickerX.Settings
             server_presets = [];
             last_selected_preset_names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             has_seen_first_launch_notice = false;
+            has_seen_tutorial = false;
             remember_last_game = false;
             restore_last_preset_on_startup = false;
             close_behavior = "Exit";
             unblock_on_exit = true;
             warn_before_exit_with_blocked_servers = true;
+            appearance_theme = "OledBlack";
             glow_effects_enabled = true;
             glow_intensity = 0.75;
             animations_enabled = true;
@@ -315,6 +319,7 @@ namespace ServerPickerX.Settings
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             has_seen_first_launch_notice = localSettings.has_seen_first_launch_notice;
+            has_seen_tutorial = localSettings.has_seen_tutorial;
             remember_last_game = localSettings.remember_last_game;
             restore_last_preset_on_startup = localSettings.restore_last_preset_on_startup;
             close_behavior = localSettings.close_behavior is "MinimizeToTray" or "Exit"
@@ -323,6 +328,9 @@ namespace ServerPickerX.Settings
             unblock_on_exit = localSettings.unblock_on_exit;
             warn_before_exit_with_blocked_servers = localSettings.warn_before_exit_with_blocked_servers;
 
+            appearance_theme = string.IsNullOrWhiteSpace(localSettings.appearance_theme)
+                ? "OledBlack"
+                : localSettings.appearance_theme;
             glow_effects_enabled = localSettings.glow_effects_enabled;
             glow_intensity = Math.Clamp(localSettings.glow_intensity <= 0 && localSettings.schema_version < 2 ? 0.75 : localSettings.glow_intensity, 0.0, 1.0);
             animations_enabled = localSettings.animations_enabled;

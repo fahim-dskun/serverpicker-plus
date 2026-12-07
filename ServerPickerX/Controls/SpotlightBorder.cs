@@ -408,7 +408,7 @@ namespace ServerPickerX.Controls
             // 5. Brief tactile press highlight overlay
             if (_isPressed)
             {
-                context.DrawRectangle(new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)), null, insetRect, corner, corner);
+                context.DrawRectangle(new SolidColorBrush(Color.FromArgb(20, spotColor.R, spotColor.G, spotColor.B)), null, insetRect, corner, corner);
             }
         }
     }

@@ -135,15 +135,15 @@ namespace ServerPickerX.Tests.Services.Versions
         {
             var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.2\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.2\"}]", Encoding.UTF8, "application/json")
+                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.3\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.3\"}]", Encoding.UTF8, "application/json")
             });
             VersionService service = CreateService(handler, out _);
 
             VersionCheckResult betaResult = await service.CheckForUpdatesAsync(isManual: true);
 
-            Assert.Equal("1.0.0-beta.1", betaResult.CurrentVersion);
+            Assert.Equal("1.0.0-beta.2", betaResult.CurrentVersion);
             Assert.Equal(VersionCheckStatus.UpdateAvailable, betaResult.Status);
-            Assert.Equal("1.0.0-beta.2", betaResult.LatestVersion);
+            Assert.Equal("1.0.0-beta.3", betaResult.LatestVersion);
 
             var stableHandler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -152,7 +152,7 @@ namespace ServerPickerX.Tests.Services.Versions
             VersionService stableService = CreateService(stableHandler, out _);
 
             VersionCheckResult stableResult = await stableService.CheckForUpdatesAsync(isManual: true);
-            Assert.Equal("1.0.0-beta.1", stableResult.CurrentVersion);
+            Assert.Equal("1.0.0-beta.2", stableResult.CurrentVersion);
             Assert.Equal(VersionCheckStatus.UpdateAvailable, stableResult.Status);
             Assert.Equal("1.0.0", stableResult.LatestVersion);
         }
@@ -162,15 +162,15 @@ namespace ServerPickerX.Tests.Services.Versions
         {
             var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.1\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.1\"}]", Encoding.UTF8, "application/json")
+                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.2\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.2\"}]", Encoding.UTF8, "application/json")
             });
             VersionService service = CreateService(handler, out _);
 
             VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
 
-            Assert.Equal("1.0.0-beta.1", result.CurrentVersion);
+            Assert.Equal("1.0.0-beta.2", result.CurrentVersion);
             Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
-            Assert.Equal("1.0.0-beta.1", result.LatestVersion);
+            Assert.Equal("1.0.0-beta.2", result.LatestVersion);
         }
 
         [Fact]
@@ -178,13 +178,13 @@ namespace ServerPickerX.Tests.Services.Versions
         {
             var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("[{\"tag_name\":\"v0.1.0-alpha.1\",\"prerelease\":true}]", Encoding.UTF8, "application/json")
+                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.1\",\"prerelease\":true}]", Encoding.UTF8, "application/json")
             });
             VersionService service = CreateService(handler, out _);
 
             VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
 
-            Assert.Equal("1.0.0-beta.1", result.CurrentVersion);
+            Assert.Equal("1.0.0-beta.2", result.CurrentVersion);
             Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
         }
     }

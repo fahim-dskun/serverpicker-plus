@@ -16,6 +16,7 @@ using ServerPickerX.Services.Processes;
 using ServerPickerX.Services.Recovery;
 using ServerPickerX.Services.Servers;
 using ServerPickerX.Services.SystemFirewalls;
+using ServerPickerX.Services.Themes;
 using ServerPickerX.Services.Versions;
 using ServerPickerX.Settings;
 using System;
@@ -123,10 +124,20 @@ namespace ServerPickerX.ViewModels
 
         public string ActiveGameDisplayName => SelectedGame?.DisplayName ?? "No Game Selected";
         public IBrush ActiveGameAccentBrush => SelectedGame?.AccentBrush ?? new SolidColorBrush(Color.Parse("#E5E5E5"));
-        public Color ActiveGameSpotlightColor =>
-            GameAccentLightingEnabled && SelectedGame != null
-                ? SelectedGame.AccentColor
-                : Colors.White;
+        public Color ActiveGameSpotlightColor
+        {
+            get
+            {
+                if (GameAccentLightingEnabled && SelectedGame != null)
+                {
+                    return SelectedGame.AccentColor;
+                }
+
+                return Color.TryParse(SelectedThemeOption?.SpotlightHex, out Color themeSpot)
+                    ? themeSpot
+                    : Colors.White;
+            }
+        }
 
         // Global Visual & Motion Settings
         [ObservableProperty]
@@ -185,12 +196,14 @@ namespace ServerPickerX.ViewModels
         [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
         [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
         [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanBlockAll))]
         [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private bool isLoadingServers;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
         [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanBlockAll))]
         [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private bool isBusyOperation;
 
@@ -200,6 +213,7 @@ namespace ServerPickerX.ViewModels
         [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
         [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
         [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanBlockAll))]
         [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private string serversLoadError = string.Empty;
 
@@ -208,6 +222,7 @@ namespace ServerPickerX.ViewModels
         public bool ShowDashboardCounters => IsDashboardReady && TotalServerCount > 0;
         public bool CanBlockSelected => SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
         public bool CanUnblockSelected => SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
+        public bool CanBlockAll => SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
         public bool CanUnblockAll => SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
 
         [ObservableProperty]
@@ -215,6 +230,7 @@ namespace ServerPickerX.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
+        [NotifyPropertyChangedFor(nameof(CanBlockAll))]
         [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private int totalServerCount;
 
@@ -258,6 +274,76 @@ namespace ServerPickerX.ViewModels
         [ObservableProperty]
         private bool firstLaunchDontShowAgain;
 
+        // Interactive Tutorial Walkthrough
+        public const int TutorialStepCount = 4;
+
+        [ObservableProperty]
+        private bool showTutorialDialog;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsTutorialWelcomeStep))]
+        [NotifyPropertyChangedFor(nameof(IsTutorialGuidedStep))]
+        [NotifyPropertyChangedFor(nameof(CanGoBackTutorial))]
+        [NotifyPropertyChangedFor(nameof(IsLastTutorialStep))]
+        [NotifyPropertyChangedFor(nameof(TutorialStepBadgeText))]
+        [NotifyPropertyChangedFor(nameof(TutorialStepTitle))]
+        [NotifyPropertyChangedFor(nameof(TutorialStepBody))]
+        [NotifyPropertyChangedFor(nameof(TutorialStepHint))]
+        [NotifyPropertyChangedFor(nameof(TutorialNextButtonLabel))]
+        private int tutorialStepIndex;
+
+        public bool IsTutorialWelcomeStep => TutorialStepIndex == 0;
+        public bool IsTutorialGuidedStep => TutorialStepIndex > 0;
+        public bool CanGoBackTutorial => TutorialStepIndex > 1;
+        public bool IsLastTutorialStep => TutorialStepIndex >= TutorialStepCount;
+        public string TutorialNextButtonLabel => IsLastTutorialStep ? "Finish Tour" : "Next Step →";
+
+        public string TutorialStepBadgeText => TutorialStepIndex switch
+        {
+            0 => "QUICK START TOUR",
+            1 => "STEP 1 OF 4 · GAME & SERVERS",
+            2 => "STEP 2 OF 4 · BLOCKING & PRESETS",
+            3 => "STEP 3 OF 4 · APPEARANCE & AUDIO",
+            _ => "STEP 4 OF 4 · DIAGNOSTICS & RECOVERY"
+        };
+
+        public string TutorialStepTitle => TutorialStepIndex switch
+        {
+            0 => "Welcome to ServerPicker+",
+            1 => "Pick Your Game & Inspect Regions",
+            2 => "Block Servers or Apply One-Click Presets",
+            3 => "Customize Themes & Tactile Audio",
+            _ => "Stay Safe with Diagnostics & Recovery"
+        };
+
+        public string TutorialStepBody => TutorialStepIndex switch
+        {
+            0 => "Would you like a quick walkthrough of how to filter game regions, apply Presets, switch themes, and manage firewall rules safely?",
+            1 => "Select CS2, Deadlock, or another supported title. ServerPicker+ probes relay clusters live so you can compare real ping, packet loss, and firewall state at a glance.",
+            2 => "Check rows to Block or Unblock Selected, use Block All or Unblock All (This Game) in the footer, or open Presets at the top-right for saved profiles and Auto Low-Ping recommendations.",
+            3 => "Head to Settings → Appearance to choose True OLED Black, Normal Dark, Crisp Light, Royal Purple, Cobalt Blue, Emerald Forest, or Crimson Ember — plus spotlight glow and tactile chimes.",
+            _ => "Settings → Diagnostics and Recovery let you verify ServerPicker+-owned firewall rules, test DNS/Steam reachability, or cleanly reset settings anytime."
+        };
+
+        public string TutorialStepHint => TutorialStepIndex switch
+        {
+            0 => "You can skip now or replay this tour anytime from Settings → General.",
+            1 => "Pro Tip: Right-click any server row and choose 'Only use this server (block others)' for instant solo-region matchmaking.",
+            2 => "Want normal matchmaking again? Click the green 'Unblock All (This Game)' button anytime.",
+            3 => "Every theme updates all views immediately and saves automatically.",
+            _ => "You're ready to play! Click Finish Tour to start filtering servers."
+        };
+
+        // Appearance Themes
+        public IReadOnlyList<AppThemeOption> AvailableThemes { get; } = ThemeCatalog.AllThemes;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ActiveThemeDescription))]
+        [NotifyPropertyChangedFor(nameof(ActiveGameSpotlightColor))]
+        private AppThemeOption selectedThemeOption = ThemeCatalog.GetById(ThemeCatalog.DefaultThemeId);
+
+        public string ActiveThemeDescription => SelectedThemeOption?.Description ?? string.Empty;
+
         [ObservableProperty]
         private bool hasStartupRuleWarning;
 
@@ -268,6 +354,9 @@ namespace ServerPickerX.ViewModels
         public ObservableCollection<PresetModel> Presets { get; } = [];
         public ObservableCollection<PresetModel> FilteredPresets { get; } = [];
         public ObservableCollection<PresetServerModel> EditingPresetServers { get; } = [];
+
+        public bool HasSavedPresets => Presets.Count > 0;
+        public bool HasNoSavedPresets => Presets.Count == 0;
 
         [ObservableProperty]
         private string presetSearchText = string.Empty;
@@ -638,6 +727,10 @@ namespace ServerPickerX.ViewModels
                     FirstLaunchDontShowAgain = false;
                     ShowFirstLaunchNotice = true;
                     break;
+                case "tutorial":
+                    TutorialStepIndex = 0;
+                    ShowTutorialDialog = true;
+                    break;
                 case "save-preset":
                     if (SelectedGame == null && PrimaryGames.Count > 0)
                     {
@@ -663,6 +756,7 @@ namespace ServerPickerX.ViewModels
             try
             {
                 IsClustered = _settings.is_clustered;
+                ApplyAppearanceTheme(_settings.appearance_theme, persist: false);
                 GlowEffectsEnabled = _settings.glow_effects_enabled;
                 GlowIntensity = _settings.glow_intensity;
                 AnimationsEnabled = _settings.animations_enabled;
@@ -713,6 +807,95 @@ namespace ServerPickerX.ViewModels
             {
                 _settings.has_seen_first_launch_notice = true;
                 await _settings.SaveSettingsAsync();
+            }
+
+            if (!_settings.has_seen_tutorial)
+            {
+                TutorialStepIndex = 0;
+                ShowTutorialDialog = true;
+            }
+        }
+
+        [RelayCommand]
+        private void OpenTutorialPrompt()
+        {
+            _audioService.Play(TactileSoundKind.ButtonClick);
+            TutorialStepIndex = 0;
+            ShowTutorialDialog = true;
+        }
+
+        [RelayCommand]
+        private void StartTutorial()
+        {
+            _audioService.Play(TactileSoundKind.ButtonClick);
+            TutorialStepIndex = 1;
+        }
+
+        [RelayCommand]
+        private async Task NextTutorialStepAsync()
+        {
+            if (TutorialStepIndex < TutorialStepCount)
+            {
+                _audioService.Play(TactileSoundKind.ButtonClick);
+                TutorialStepIndex++;
+                return;
+            }
+
+            await CompleteTutorialAsync(skipped: false);
+        }
+
+        [RelayCommand]
+        private void PreviousTutorialStep()
+        {
+            if (TutorialStepIndex > 1)
+            {
+                _audioService.Play(TactileSoundKind.ButtonClick);
+                TutorialStepIndex--;
+            }
+        }
+
+        [RelayCommand]
+        private Task SkipTutorialAsync() => CompleteTutorialAsync(skipped: true);
+
+        [RelayCommand]
+        private Task FinishTutorialAsync() => CompleteTutorialAsync(skipped: false);
+
+        private async Task CompleteTutorialAsync(bool skipped)
+        {
+            _audioService.Play(skipped ? TactileSoundKind.ButtonClick : TactileSoundKind.Confirm);
+            ShowTutorialDialog = false;
+            TutorialStepIndex = 0;
+            if (!_settings.has_seen_tutorial)
+            {
+                _settings.has_seen_tutorial = true;
+                await _settings.SaveSettingsAsync();
+            }
+        }
+
+        [RelayCommand]
+        private void SelectTheme(AppThemeOption? option)
+        {
+            if (option == null)
+            {
+                return;
+            }
+
+            _audioService.Play(TactileSoundKind.Toggle);
+            ApplyAppearanceTheme(option.Id, persist: true);
+        }
+
+        private void ApplyAppearanceTheme(string? themeId, bool persist)
+        {
+            AppThemeOption resolved = ThemeCatalog.ApplyTheme(themeId);
+            foreach (AppThemeOption item in AvailableThemes)
+            {
+                item.IsSelectedTheme = string.Equals(item.Id, resolved.Id, StringComparison.OrdinalIgnoreCase);
+            }
+
+            SelectedThemeOption = resolved;
+            if (persist)
+            {
+                PersistSetting(s => s.appearance_theme = resolved.Id);
             }
         }
 
@@ -877,7 +1060,7 @@ namespace ServerPickerX.ViewModels
             }
 
             string q = value.Trim().ToLowerInvariant();
-            if (q.Contains("glow") || q.Contains("motion") || q.Contains("density") || q.Contains("compact") || q.Contains("render") || q.Contains("oled") || q.Contains("accent"))
+            if (q.Contains("glow") || q.Contains("motion") || q.Contains("density") || q.Contains("compact") || q.Contains("render") || q.Contains("oled") || q.Contains("accent") || q.Contains("theme") || q.Contains("light") || q.Contains("dark") || q.Contains("purple") || q.Contains("color"))
             {
                 CurrentSettingsCategory = SettingsCategory.Appearance;
                 SettingsSearchHint = "Jumped to Appearance";
@@ -902,7 +1085,7 @@ namespace ServerPickerX.ViewModels
                 CurrentSettingsCategory = SettingsCategory.About;
                 SettingsSearchHint = "Jumped to About";
             }
-            else if (q.Contains("tray") || q.Contains("exit") || q.Contains("close") || q.Contains("preset") || q.Contains("lang") || q.Contains("game") || q.Contains("update"))
+            else if (q.Contains("tray") || q.Contains("exit") || q.Contains("close") || q.Contains("preset") || q.Contains("lang") || q.Contains("game") || q.Contains("update") || q.Contains("tutorial") || q.Contains("tour"))
             {
                 CurrentSettingsCategory = SettingsCategory.General;
                 SettingsSearchHint = "Jumped to General";
@@ -1251,9 +1434,11 @@ namespace ServerPickerX.ViewModels
         {
             OnPropertyChanged(nameof(CanBlockSelected));
             OnPropertyChanged(nameof(CanUnblockSelected));
+            OnPropertyChanged(nameof(CanBlockAll));
             OnPropertyChanged(nameof(CanUnblockAll));
             BlockSelectedCommand.NotifyCanExecuteChanged();
             UnblockSelectedCommand.NotifyCanExecuteChanged();
+            BlockAllCommand.NotifyCanExecuteChanged();
             UnblockAllCommand.NotifyCanExecuteChanged();
         }
 
@@ -1529,6 +1714,19 @@ namespace ServerPickerX.ViewModels
             }
         }
 
+        [RelayCommand(CanExecute = nameof(CanBlockAll))]
+        private void BlockAll()
+        {
+            if (SelectedGame == null || IsBusyOperation || AllServers.Count == 0)
+            {
+                return;
+            }
+
+            _audioService.Play(TactileSoundKind.ButtonClick);
+            _pendingBlockAllTargets = AllServers.ToList();
+            ShowBlockAllConfirmDialog = true;
+        }
+
         [RelayCommand(CanExecute = nameof(CanUnblockAll))]
         private async Task UnblockAllAsync()
         {
@@ -1570,6 +1768,159 @@ namespace ServerPickerX.ViewModels
             {
                 IsBusyOperation = false;
             }
+        }
+
+        // Right-Click Single-Server Context Actions
+        [RelayCommand]
+        private async Task UseOnlyThisServerAsync(ServerModel? target)
+        {
+            if (target == null || SelectedGame == null || IsBusyOperation || AllServers.Count == 0)
+            {
+                return;
+            }
+
+            List<ServerModel> othersToBlock = AllServers.Where(s => !ReferenceEquals(s, target)).ToList();
+            IsBusyOperation = true;
+            target.FirewallState = ServerFirewallState.OperationInProgress;
+            foreach (ServerModel other in othersToBlock)
+            {
+                other.FirewallState = ServerFirewallState.OperationInProgress;
+            }
+
+            try
+            {
+                FirewallOperationResult unblockResult = await _firewallService.UnblockServersAsync(
+                    SelectedGame.Id,
+                    SelectedGame.GameMode,
+                    [target]);
+
+                FirewallOperationResult? blockOthersResult = othersToBlock.Count > 0
+                    ? await _firewallService.BlockServersAsync(SelectedGame.Id, SelectedGame.GameMode, othersToBlock)
+                    : null;
+
+                await RefreshServerFirewallStatesAsync();
+
+                bool unblockOk = unblockResult.Succeeded;
+                bool blockOk = blockOthersResult?.Succeeded ?? true;
+                if (unblockOk && blockOk)
+                {
+                    ActivePresetName = "None";
+                    await _settings.ClearLastSelectedPresetNameByGameModeAsync();
+                    _audioService.Play(TactileSoundKind.Confirm);
+                    string msg = $"Only '{target.Name}' is active; blocked {othersToBlock.Count} other server(s) for {SelectedGame.DisplayName}.";
+                    RecordActivity("Firewall", msg, ToastSeverity.Success);
+                    AddToast("Solo Server Active", msg, ToastSeverity.Success);
+                }
+                else
+                {
+                    _audioService.Play(TactileSoundKind.Error);
+                    string errText = !unblockOk
+                        ? unblockResult.ErrorMessage
+                        : (blockOthersResult?.ErrorMessage ?? $"Failed to block other servers while keeping '{target.Name}' open.");
+                    if (string.IsNullOrWhiteSpace(errText))
+                    {
+                        errText = $"Solo server action failed for '{target.Name}'. Check log: {AppPaths.GetLogFilePath()}";
+                    }
+                    RecordActivity("Firewall", errText, ToastSeverity.Error);
+                    AddToast("Solo Server Failed", errText, ToastSeverity.Error);
+                }
+            }
+            finally
+            {
+                IsBusyOperation = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task BlockSingleServerAsync(ServerModel? target)
+        {
+            if (target == null || SelectedGame == null || IsBusyOperation)
+            {
+                return;
+            }
+
+            if (AllServers.Count > 0 && AllServers.All(s => ReferenceEquals(s, target) || s.FirewallState == ServerFirewallState.Blocked))
+            {
+                _audioService.Play(TactileSoundKind.ButtonClick);
+                _pendingBlockAllTargets = [target];
+                ShowBlockAllConfirmDialog = true;
+                return;
+            }
+
+            await ExecuteBlockServersAsync([target]);
+        }
+
+        [RelayCommand]
+        private async Task UnblockSingleServerAsync(ServerModel? target)
+        {
+            if (target == null || SelectedGame == null || IsBusyOperation)
+            {
+                return;
+            }
+
+            IsBusyOperation = true;
+            target.FirewallState = ServerFirewallState.OperationInProgress;
+            try
+            {
+                FirewallOperationResult result = await _firewallService.UnblockServersAsync(
+                    SelectedGame.Id,
+                    SelectedGame.GameMode,
+                    [target]);
+
+                await RefreshServerFirewallStatesAsync();
+                if (result.Succeeded)
+                {
+                    _audioService.Play(TactileSoundKind.Confirm);
+                    string msg = $"Unblocked '{target.Name}' for {SelectedGame.DisplayName}.";
+                    RecordActivity("Firewall", msg, ToastSeverity.Success);
+                    AddToast("Server Unblocked", msg, ToastSeverity.Success);
+                }
+                else
+                {
+                    _audioService.Play(TactileSoundKind.Error);
+                    string errText = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                        ? $"Failed to unblock '{target.Name}'. Check log: {AppPaths.GetLogFilePath()}"
+                        : result.ErrorMessage;
+                    RecordActivity("Firewall", errText, ToastSeverity.Error);
+                    AddToast("Unblock Failed", errText, ToastSeverity.Error);
+                }
+            }
+            finally
+            {
+                IsBusyOperation = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task PingSingleServerAsync(ServerModel? target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            _audioService.Play(TactileSoundKind.ButtonClick);
+            await target.PingServerAsync(_pingProbeService, CancellationToken.None);
+            UpdateLowPingRecommendations();
+        }
+
+        // Dashboard Quick Preset Switcher
+        [RelayCommand]
+        private async Task ApplyPresetFromDashboardAsync(PresetModel? preset)
+        {
+            if (preset == null)
+            {
+                return;
+            }
+
+            await ApplyPresetAsync(preset);
+        }
+
+        [RelayCommand]
+        private Task OpenPresetsManagerAsync()
+        {
+            _audioService.Play(TactileSoundKind.ButtonClick);
+            return NavigateToSectionAsync(ShellSection.Presets);
         }
 
         // Preset Creation Workflow
@@ -1654,6 +2005,8 @@ namespace ServerPickerX.ViewModels
             }
 
             FilterPresets();
+            OnPropertyChanged(nameof(HasSavedPresets));
+            OnPropertyChanged(nameof(HasNoSavedPresets));
             if (SelectedPresetItem == null && Presets.Count > 0)
             {
                 SelectedPresetItem = Presets[0];

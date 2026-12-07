@@ -28,6 +28,7 @@
 
     <Color x:Key="OledAccentColor">#E5E5E5</Color>
     <Color x:Key="OledFocusColor">#FFFFFF</Color>
+    <Color x:Key="ThemeSpotlightColor">#FFFFFF</Color>
 
     <!-- Semantic Colors (status only, never decorative) -->
     <Color x:Key="SemanticGreenColor">#4ADE80</Color>
@@ -46,17 +47,27 @@
     <SolidColorBrush x:Key="OledHoverBorderBrush" Color="{StaticResource OledHoverBorderColor}" />
     <SolidColorBrush x:Key="OledSelectedBorderBrush" Color="{StaticResource OledSelectedBorderColor}" />
     <SolidColorBrush x:Key="OledSubtleBorderBrush" Color="{StaticResource OledSubtleBorderColor}" />
+    <SolidColorBrush x:Key="OledActiveNavBorderBrush" Color="#404040" />
+    <SolidColorBrush x:Key="OledBadgeBgBrush" Color="#151515" />
+    <SolidColorBrush x:Key="OledOverlayBackdropBrush" Color="#CC000000" />
 
     <SolidColorBrush x:Key="OledTextPrimaryBrush" Color="{StaticResource OledTextPrimaryColor}" />
     <SolidColorBrush x:Key="OledTextSecondaryBrush" Color="{StaticResource OledTextSecondaryColor}" />
     <SolidColorBrush x:Key="OledTextMutedBrush" Color="{StaticResource OledTextMutedColor}" />
+    <SolidColorBrush x:Key="OledPinInactiveBrush" Color="#4A4A4A" />
 
     <SolidColorBrush x:Key="OledAccentBrush" Color="{StaticResource OledAccentColor}" />
     <SolidColorBrush x:Key="OledFocusBrush" Color="{StaticResource OledFocusColor}" />
+    <SolidColorBrush x:Key="OledPrimaryBtnBgBrush" Color="#F5F5F5" />
+    <SolidColorBrush x:Key="OledPrimaryBtnHoverBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="OledPrimaryBtnBorderBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="OledPrimaryBtnFgBrush" Color="#000000" />
 
     <SolidColorBrush x:Key="SemanticGreenBrush" Color="{StaticResource SemanticGreenColor}" />
     <SolidColorBrush x:Key="SemanticGreenTintBrush" Color="#184ADE80" />
     <SolidColorBrush x:Key="SemanticGreenBorderBrush" Color="#444ADE80" />
+    <SolidColorBrush x:Key="SemanticGreenHoverTintBrush" Color="#2A4ADE80" />
+    <SolidColorBrush x:Key="SemanticGreenHoverFgBrush" Color="#86EFAC" />
 
     <SolidColorBrush x:Key="SemanticAmberBrush" Color="{StaticResource SemanticAmberColor}" />
     <SolidColorBrush x:Key="SemanticAmberTintBrush" Color="#18FBBF24" />
@@ -65,6 +76,8 @@
     <SolidColorBrush x:Key="SemanticRedBrush" Color="{StaticResource SemanticRedColor}" />
     <SolidColorBrush x:Key="SemanticRedTintBrush" Color="#18F04455" />
     <SolidColorBrush x:Key="SemanticRedBorderBrush" Color="#44F04455" />
+    <SolidColorBrush x:Key="SemanticRedHoverTintBrush" Color="#2AF04455" />
+    <SolidColorBrush x:Key="SemanticRedHoverFgBrush" Color="#FF6B7A" />
 
     <!-- Fluent Control Accent Overrides -->
     <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#40FFFFFF" />
