@@ -12,18 +12,18 @@ In compliance with Section 5(a) of GPL v3, this fork carries prominent notices i
 
 ## Custom Game Icons & Publisher Notices
 
-The four game icons stored in `ServerPickerX/Assets/games/` (`512×512` RGBA PNG) were supplied by the maintainer (`fahim-dskun`) as **custom AI-generated (ChatGPT), game-inspired artwork** created specifically to complement ServerPicker+'s rounded card system without bundling third-party binary game icons:
+The four game icons stored in `ServerPickerX/Assets/games/` (`256×256` RGBA PNG in the current release; originally generated at `512×512`) were supplied by the maintainer (`fahim-dskun`) as **custom game-inspired artwork created with AI image generation** to fit ServerPicker+'s rounded card layout without bundling third-party game icons:
 
 | File | Game | Visual Subject / Basis | Dimensions & Size | Status & License |
 |------|------|------------------------|-------------------|------------------|
-| `ServerPickerX/Assets/games/cs.png` | Counter-Strike 2 | Game-inspired tactical emblem + ServerPicker+ rack motif | 512×512 PNG (~323 KB) | Custom AI-generated fork asset; distributed under GPL-3.0 without Valve affiliation. |
-| `ServerPickerX/Assets/games/deadlock.png` | Deadlock | Game-inspired noire emblem + ServerPicker+ rack motif | 512×512 PNG (~316 KB) | Custom AI-generated fork asset; distributed under GPL-3.0 without Valve affiliation. |
-| `ServerPickerX/Assets/games/marathon.png` | Marathon | Game-inspired sci-fi runner emblem + ServerPicker+ rack motif | 512×512 PNG (~268 KB) | Custom AI-generated fork asset; distributed under GPL-3.0 without Bungie affiliation. |
-| `ServerPickerX/Assets/games/finals.png` | THE FINALS | Game-inspired arena emblem + ServerPicker+ rack motif | 512×512 PNG (~318 KB) | Custom AI-generated fork asset; distributed under GPL-3.0 without Embark affiliation. |
+| `ServerPickerX/Assets/games/cs.png` | Counter-Strike 2 | Game-inspired tactical emblem + ServerPicker+ rack motif | 256×256 PNG | Custom fork asset; distributed under GPL-3.0 without Valve affiliation. |
+| `ServerPickerX/Assets/games/deadlock.png` | Deadlock | Game-inspired noire emblem + ServerPicker+ rack motif | 256×256 PNG | Custom fork asset; distributed under GPL-3.0 without Valve affiliation. |
+| `ServerPickerX/Assets/games/marathon.png` | Marathon | Game-inspired sci-fi runner emblem + ServerPicker+ rack motif | 256×256 PNG | Custom fork asset; distributed under GPL-3.0 without Bungie affiliation. |
+| `ServerPickerX/Assets/games/finals.png` | THE FINALS | Game-inspired arena emblem + ServerPicker+ rack motif | 256×256 PNG | Custom fork asset; distributed under GPL-3.0 without Embark affiliation. |
 
 ### Non-Affiliation & Trademark Acknowledgments
 
-While the icons in `ServerPickerX/Assets/games/` are custom AI-generated artwork rather than copied proprietary game logos, the game titles, references, and visual inspiration remain associated with their respective publishers:
+While the icons in `ServerPickerX/Assets/games/` are custom artwork rather than copied proprietary game logos, the game titles, references, and visual inspiration remain associated with their respective publishers:
 
 - **Counter-Strike 2**, **Deadlock**, and **Steam** are trademarks and/or registered trademarks of **Valve Corporation**.
 - **Marathon** is a registered trademark of **Bungie, Inc.**
@@ -42,8 +42,8 @@ Repository, social, and release graphics under `docs/branding/` (`README-banner.
 
 ## Third-Party Software Dependencies
 
-- **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`) — MIT License
-- **CommunityToolkit.Mvvm** — MIT License
-- **Microsoft.Extensions.DependencyInjection** — MIT License
-- **MessageBox.Avalonia** — MIT License
-- **xUnit / Moq** (test suite only) — Apache-2.0 / BSD-3-Clause
+- **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`): MIT License
+- **CommunityToolkit.Mvvm**: MIT License
+- **Microsoft.Extensions.DependencyInjection**: MIT License
+- **MessageBox.Avalonia**: MIT License
+- **xUnit / Moq** (test suite only): Apache-2.0 / BSD-3-Clause

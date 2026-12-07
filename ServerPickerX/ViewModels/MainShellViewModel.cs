@@ -321,7 +321,7 @@ namespace ServerPickerX.ViewModels
             0 => "Would you like a quick walkthrough of how to filter game regions, apply Presets, switch themes, and manage firewall rules safely?",
             1 => "Select CS2, Deadlock, or another supported title. ServerPicker+ probes relay clusters live so you can compare real ping, packet loss, and firewall state at a glance.",
             2 => "Check rows to Block or Unblock Selected, use Block All or Unblock All (This Game) in the footer, or open Presets at the top-right for saved profiles and Auto Low-Ping recommendations.",
-            3 => "Head to Settings → Appearance to choose True OLED Black, Normal Dark, Crisp Light, Royal Purple, Cobalt Blue, Emerald Forest, or Crimson Ember — plus spotlight glow and tactile chimes.",
+            3 => "Head to Settings → Appearance to choose True OLED Black, Normal Dark, Crisp Light, Royal Purple, Cobalt Blue, Emerald Forest, or Crimson Ember, along with spotlight glow and tactile chimes.",
             _ => "Settings → Diagnostics and Recovery let you verify ServerPicker+-owned firewall rules, test DNS/Steam reachability, or cleanly reset settings anytime."
         };
 

@@ -64,7 +64,7 @@ All primary brand artwork lives under `ServerPickerX/Assets/branding/` (embedded
 | Muted Text | `#787878` – `#808080` | Metadata, footnotes |
 
 ### Operational Semantic Colors
-Semantic colors are reserved strictly for live server state, firewall validation, and safety warnings — never as decorative brand backgrounds:
+Semantic colors are reserved strictly for live server state, firewall validation, and safety warnings, never as decorative brand backgrounds:
 - **Unblocked / Healthy / Reachable**: Emerald (`#22C55E` / `#4ADE80`)
 - **Warning / Partial / Caution**: Amber (`#F59E0B` / `#FBBF24`)
 - **Blocked / Error / Destructive**: Red (`#EF4444` / `#F87171`)

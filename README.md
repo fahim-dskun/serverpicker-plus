@@ -1,12 +1,12 @@
 <div align="center">
 
-  <img src="docs/branding/README-banner.png" alt="ServerPicker+ — Your game. Your servers. Your choice." width="100%" />
+  <img src="docs/branding/README-banner.png" alt="ServerPicker+ banner: Your game. Your servers. Your choice." width="100%" />
 
   <br />
   <br />
 
   <a href="https://github.com/fahim-dskun/serverpicker-plus/releases">
-    <strong>Download ServerPicker+ V1.0 Beta 2 for Windows &amp; Linux (Experimental)</strong>
+    <strong>Download ServerPicker+ v1.0 Beta 2 for Windows &amp; Linux (Experimental)</strong>
   </a>
 
   <br />
@@ -19,29 +19,19 @@
 
 </div>
 
----
-
 # ServerPicker+
 
-**Your game. Your servers. Your choice.**
+Games like Counter-Strike 2 and Deadlock don't let you pick a specific matchmaking region out of the box. That gets annoying fast when you queue late at night into faraway servers, or when you play with friends in different regions and matchmaking keeps dropping everyone on a server that only works well for one person.
 
-Tired of getting matched into servers you don't want to play on?
+ServerPicker+ lets you block or allow game relay regions on your PC from one window. It is a fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by [FN-FAL113](https://github.com/FN-FAL113), with an updated Avalonia interface, custom presets, latency sparklines, network diagnostics, scoped firewall cleanup, and optional UI audio.
 
-Games like Counter-Strike 2 and Deadlock don't always give you the freedom to choose exactly where you want to play. It can be especially frustrating when you're queueing with friends from different parts of the world and matchmaking puts everyone on a server that feels fine for one person and awful for everyone else.
+It is free, open-source, and available for Windows, with experimental Linux support.
 
-**ServerPicker+** helps you take more control over which server regions your game can reach. Whether you want to avoid distant regions, aim for a better middle ground with friends, or save your favorite setups so you don't have to reconfigure anything before every session, it puts everything in one clean window.
-
-Built on the original **Server Picker X** by [FN-FAL113](https://github.com/FN-FAL113/server-picker-x), ServerPicker+ introduces a redesigned interface, easier custom presets, interactive server cards, network diagnostics, recovery tools, interface sound feedback, and quality-of-life improvements.
-
-It is free, open-source, and available for **Windows** and **Linux (experimental)** PCs.
-
-> **Important to know up front:** ServerPicker+ works by managing access to game relay regions on your own computer. It **cannot force** a game's matchmaking system to pick one exact server, guarantee lower ping, or promise faster queues—especially if you block too many regions at once.
-
----
+> ServerPicker+ works by blocking game relay IPs in your local firewall. It cannot force a matchmaker to pick one exact server or guarantee lower ping, and blocking too many nearby regions will slow down queue times.
 
 ## Screenshots
 
-*Note: The screenshots below come from ServerPicker+'s interactive UI preview mode using simulated server and firewall data so host settings remain untouched.*
+These screenshots were taken in ServerPicker+'s preview mode, which uses simulated server and firewall data.
 
 | Choose Your Game (Spotlight Hover) | CS2 Server Dashboard |
 | :---: | :---: |
@@ -52,44 +42,32 @@ It is free, open-source, and available for **Windows** and **Linux (experimental
 | ![Presets view showing saved server configurations, Allow/Block toggle checkboxes, and Save Server Changes controls](docs/screenshots/07_presets_view.png) | ![Network Diagnostics showing Internet, DNS, Gateway, Steam API, Firewall status, and Safe Repair tools](docs/screenshots/10_network_diagnostics.png) |
 
 <details>
-<summary>More screenshots: Appearance Themes, Tutorial Tour, Tactile Audio, and Recovery</summary>
+<summary>More screenshots: Themes, Tutorial Tour, Audio, and Recovery</summary>
 
-| Appearance & Theme Selector | Royal Purple & Crisp Light Themes | Quick Start Tutorial & Safe Recovery |
+| Appearance & Theme Selector | Amethyst Purple Theme | Quick Start Tutorial |
 | :---: | :---: | :---: |
-| ![Appearance settings with 7 selectable color themes, list density, spotlight toggle, and reduced motion](docs/screenshots/08_settings_appearance.png) | ![ServerPicker+ running Royal Purple theme](docs/screenshots/17_appearance_purple.png) | ![ServerPicker+ Quick Start interactive tutorial welcome prompt](docs/screenshots/16_tutorial_welcome.png) |
+| ![Appearance settings with 7 selectable color themes, list density, spotlight toggle, and reduced motion](docs/screenshots/08_settings_appearance.png) | ![ServerPicker+ running Amethyst Purple theme](docs/screenshots/17_appearance_purple.png) | ![ServerPicker+ Quick Start interactive tutorial welcome prompt](docs/screenshots/16_tutorial_welcome.png) |
 
-| Crisp Light Theme | Tactile Audio Settings | Safe Recovery |
+| Light Mode Theme | Audio Settings | Safe Recovery |
 | :---: | :---: | :---: |
-| ![ServerPicker+ running Crisp Light theme](docs/screenshots/18_appearance_light.png) | ![Audio settings with sound toggle, 30 percent default volume slider, Preview Sound button, and Restore Defaults](docs/screenshots/09_settings_audio.png) | ![Recovery screen with impact preview, scoped firewall cleanup options, and session activity log](docs/screenshots/11_recovery.png) |
+| ![ServerPicker+ running Light Mode theme](docs/screenshots/18_appearance_light.png) | ![Audio settings with sound toggle, 30 percent default volume slider, Preview Sound button, and Restore Defaults](docs/screenshots/09_settings_audio.png) | ![Recovery screen with impact preview, scoped firewall cleanup options, and session activity log](docs/screenshots/11_recovery.png) |
 
 </details>
 
----
+## Why use ServerPicker+
 
-## Why use ServerPicker+?
+### Finding a middle ground with friends
+If you're on the US West Coast and your friend is on the East Coast (or in another country), matchmaking often gives one of you 20 ms ping and the other 100+ ms. Blocking the extremes on each side and leaving a central region open (such as Chicago for North America, or Frankfurt/Vienna in Europe) pushes matchmaking toward a fairer middle ground. ServerPicker+ does not measure your friends' ping or pick a midpoint automatically; each player controls the regions reachable from their own machine.
 
-### Playing with friends in different locations
-If you live on the US West Coast and your friend lives on the East Coast—or across two different countries—one person often ends up stuck on 100+ ms ping while the other plays on 20 ms. By blocking the extremes on each side and leaving a central region open (for example, Chicago for NA friends, or Frankfurt/Vienna for parts of Europe), you can help push matchmaking toward a mutually playable middle ground.
+### Skipping bad routes and saving presets
+You can check latency and packet loss to each relay cluster, block regions with bad routing, and save separate presets for solo queues, different friend groups, or different games.
 
-Keep in mind that ServerPicker+ doesn't measure your friends' connections for you or automatically calculate a midpoint—it simply lets each player limit which relay regions their own computer can reach, while your ISP routing and the game's matchmaker decide the final server.
-
-### Avoiding unwanted server regions
-Sometimes a game puts you into faraway regions late at night, routes you through a congested relay, or drops you into lobbies where language barriers make communication hard. ServerPicker+ lets you inspect latency and packet loss to each listed region and block the ones you'd rather skip.
-
-### Saving preferred configurations
-Instead of scrolling through a long server list every time you switch games or play with a different group of friends, you can save reusable presets:
-- A solo ranked setup keeping only your lowest-ping local servers open
-- A squad-night setup tuned around where your regular party lives
-- Separate presets for CS2, Deadlock, Marathon, or THE FINALS
-
-### Checking connection issues in one place
-If pings look strange or servers aren't loading, the built-in **Network Diagnostics** screen gives you a quick snapshot of your internet connection, DNS resolution, router gateway, Steam API reachability, and potential conflicts before you start tweaking anything else.
-
----
+### Checking network state in one place
+Before changing firewall rules, **Settings -> Diagnostics** runs read-only checks on your adapter, DNS, router gateway, Steam API reachability, and active firewall rules.
 
 ## Supported games
 
-ServerPicker+ uses the game server and relay definitions originally established in Server Picker X (powered by Valve's Steam Datagram Relay network):
+ServerPicker+ uses the Steam Datagram Relay (SDR) definitions from Server Picker X:
 
 | Game | Notes | Target Network |
 | :--- | :--- | :--- |
@@ -99,202 +77,120 @@ ServerPicker+ uses the game server and relay definitions originally established 
 | **Marathon** | Global Steam Datagram Relay locations | Steam Datagram Relay (App ID `3065800`) |
 | **THE FINALS** | Global Steam Datagram Relay locations | Steam Datagram Relay (App ID `2073850`) |
 
-**What is Steam Datagram Relay (SDR)?**
-Rather than letting players connect straight to a game server's private IP address, these games route traffic through Valve's public relay points around the world. ServerPicker+ manages access to those public relay regions on your PC. Because SDR can re-route traffic between available relays when needed, blocking one region makes it unavailable to your machine, though the game still chooses among whatever unblocked regions remain.
+Valve's games route traffic through public SDR relay points rather than exposing game server IPs directly. Blocking a relay region stops your PC from reaching it, though SDR can still route through any unblocked relays that remain.
 
-*ServerPicker+ is an independent open-source utility and is not affiliated with or endorsed by Valve Corporation, Bungie, Embark Studios, or any game publisher.*
+*ServerPicker+ is not affiliated with or endorsed by Valve Corporation, Bungie, Embark Studios, or any game publisher.*
 
----
+## What changed from Server Picker X
 
-## What's new in ServerPicker+?
+ServerPicker+ keeps the core idea of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) (cross-platform Windows/Linux blocking, ping and packet-loss checks, server clustering, presets, localization, and SDR support) and reworks the desktop interface and firewall safety layer on top of it.
 
-The original **Server Picker X** by `FN-FAL113` already provides the core idea: cross-platform Windows and Linux server blocking, ping/packet-loss checks, server clustering, presets, localization, and SDR support for CS2, Deadlock, Marathon, THE FINALS, and CS2 Perfect World.
-
-**ServerPicker+ V1.0 Beta 2** (`1.0.0-beta.2`) keeps that foundation intact and builds a thoroughly modernized desktop experience on top of it:
-
-### Customizable themes & redesigned interface
-- Starts with a pure **True OLED Black** layout by default, plus **6 built-in themes** (**Graphite Dark**, **Crisp Light**, **Royal Purple**, **Cobalt Blue**, **Emerald Forest**, and **Crimson Ember**) under **Settings → Appearance**
-- Visual four-game picker right at launch, plus CS2 Perfect World clearly accessible underneath
-- Left navigation rail (`Servers`, `Presets`, `Settings`, `Switch Game`) and responsive layouts for smaller windows
-- Guided **Quick Start Tutorial** after closing the first-launch notice (Skip or Continue through a 4-step walkthrough; replayable anytime in **Settings → General**)
-
-### Interactive server selection & right-click shortcuts
-- Cursor-following spotlight highlight along card borders and crisp selection outlines
-- Clear distinction between *selecting a row to work with* and *whether that region is currently Blocked or Unblocked*
-- Color-coded **Block All (This Game)** and **Unblock All (This Game)** buttons right in the footer
-- **Right-click context menu** on any server row—including **Only use this server (block others)** to keep one server open and block every other region in a single action, plus quick Block, Unblock, Ping, and Pin toggles
-- Adjustable glow intensity (`10%–100%`), optional subtle game-specific lighting (off by default), and a **Reduced Motion** toggle
-
-### Easier custom presets & dashboard quick switcher
-- Top-right **Presets ▾** menu right on the Servers dashboard lets you apply any saved preset for the active game in one click or preview the **Low-Ping Preset (Auto)** top-3 recommendation
-- Save your current selection as either an **Allowed** list ("keep these open, block everything else") or a **Blocked** list ("block these, allow everything else") with an instant server-count preview
-- Edit presets directly, rename, duplicate, search, and import or export JSON backups
-- Unsaved-change detection warns you before leaving a modified preset, with **Save & Continue**, **Discard Changes**, or **Revert Changes**
-- Optional **Restore Last Preset on Startup**
-
-### Improved server information
-- Best latency (`ms`), packet loss (`%`), tiny recent latency history sparkline, and a clear `—` placeholder whenever a region hasn't responded yet
-- Automatic **Low Ping** badges and a one-click **Low-Ping Preset** preview that filters out stale measurements and high packet loss while favoring steady pings
-- Pin favorite regions to the top, search by city/region/code, switch between **Comfortable** and **Compact** row spacing, and see **Shared Relay** badges when blocking another game also covers the same relay IP
-
-### Tactile interface sounds
-- Distinct, restrained sound cues when clicking buttons, picking a game, toggling server checkboxes, switching sections, flipping settings switches, finishing an operation, or hitting an error
-- Audio feedback reliability fixed for interactive desktop playback on both Windows and Linux
-- Adjustable volume slider (`30%` default) with live percentage readout, **Preview Sound** button, **Restore Defaults (30%)**, and instant muting (`0%` or switch OFF = silence)
-
-### System tray and closing behavior
-- Choose whether clicking `X` exits cleanly or minimizes ServerPicker+ to the system tray (on supported desktops)
-- Optional cleanup-on-exit, plus an interactive exit confirmation if active blocks are still enabled
-- Startup warning banner if rules from a previous session (or earlier Server Picker X rules) are still active on your PC
-
-### Modern settings
-- Instant settings search box to jump straight to General, Appearance, Audio, Diagnostics, Recovery, or About
-- Full control over animations, close behavior, startup game/preset memory, update checks, render mode, and interface language *(note: newer ServerPicker+ interface strings use English cleanly when a non-English dictionary doesn't define them)*
-
-### Network Diagnostics
-Dedicated troubleshooting inside **Settings → Diagnostics**—separated clearly between read-only checks and actions that touch your network:
-- **Read-only checks**: Network adapter connection, DNS resolution, default router gateway reachability, Steam SDR API availability, system firewall status, count of active ServerPicker+ / legacy rules, potential VPN or policy conflict hints, and diagnostic text report export
-- **User-triggered actions**: **Flush DNS Cache** (briefly clears local DNS cache), **Repair ServerPicker+ Firewall State** (cleans only rules created by ServerPicker+), and direct buttons that open Windows Adapter Settings, the OS Troubleshooter, or the official Windows Network Reset screen (with a clear warning first)
-
-### Recovery and cleanup
-Built for peace of mind:
-- **Application-scoped cleanup only**: Every rule created by ServerPicker+ is tagged and isolated, so clicking **Unblock All (This Game)**, **Clean Up Rules (All Games)**, or **Reset ServerPicker+** never resets your whole Windows Firewall or touches your VPN, work, or other application rules
-- Automatic pre-reset backup before clearing settings or caches, with presets kept safe unless you explicitly check the box to delete them
-- Can inspect and clean up app-owned rules even while offline
-
-### Reliability improvements
-- Firewall rule status (`Blocked`, `Unblocked`, `Partial Block`, `Unknown`) is verified directly against system firewall state instead of guessing from ping failures
-- Pings are cancellation-safe so stale results from an earlier refresh never overwrite fresh ones
-- Settings save atomically to per-user app data so unexpected crashes don't corrupt your presets
-
----
+- **Themes and layout**: Starts in True OLED Black with 6 extra themes (Normal Dark, Light Mode, Amethyst Purple, Cobalt Blue, Emerald Forest, and Crimson Ember) under **Settings -> Appearance**, a four-game picker at launch, a left navigation rail, and an optional 4-step Quick Start tutorial.
+- **Faster server actions**: Checking a row selects it without immediately touching your firewall. Use **Block Selected**, **Unblock Selected**, **Block All (This Game)**, **Unblock All (This Game)**, or right-click any row for **Only use this server (block others)**, ping, or pin.
+- **Presets and dashboard switcher**: Save selections as Allow-list or Block-list presets with a live count preview, import or export JSON backups, get warned about unsaved edits, and switch presets straight from the top-right **Presets** menu (including **Low-Ping Preset (Auto)**).
+- **Server metrics**: Shows best latency, packet loss, a recent latency sparkline, **Low Ping** badges, **Shared Relay** badges when games share relay IPs, and Comfortable/Compact row density.
+- **UI audio and tray behavior**: Optional synthesized PCM sound cues (`30%` default volume, mute toggle, `winmm` on Windows and `pw-play`/`paplay`/`aplay` on Linux), close-to-tray support, and startup warnings if leftover rules from an earlier session or Server Picker X are active.
+- **Scoped firewall ownership and recovery**: Every rule created by ServerPicker+ is tagged (`ServerPickerPlus` / `SP+;v1;` on Windows, isolated `SERVERPICKER_PLUS` `iptables` chain on Linux). Unblocking or resetting never wipes unrelated Windows Firewall, VPN, or third-party rules. Firewall status (`Blocked`, `Unblocked`, `Partial Block`, `Unknown`) is verified against actual firewall state instead of guessed from ping failures.
 
 ## Getting started
 
-> **For players:** You do **not** need Git, Visual Studio, or source code! Just download the ready-to-run release archive for your operating system below.
+> You do not need Git, Visual Studio, or the .NET SDK to run the app. Download the release archive for your OS below.
 
 ### Windows (10 / 11, 64-bit)
 
-1. Open the **[ServerPicker+ Releases](https://github.com/fahim-dskun/serverpicker-plus/releases)** page.
-2. Download **`ServerPickerPlus-v1.0.0-beta.2-win-x64.zip`**. *(Optional: verify its checksum against `SHA256SUMS.txt`.)*
-3. Right-click the ZIP file → **Extract All...** and extract the **entire folder** somewhere permanent (for example, `Documents\ServerPickerPlus\`).
-   > Keep **`ServerPickerPlus.exe`**, the accompanying **`.dll` files** (`av_libglesv2.dll`, `libHarfBuzzSharp.dll`, `libSkiaSharp.dll`), and **`ServerDefinitions.json`** together in the same folder—moving the `.exe` out by itself will prevent the app from opening.
-4. Double-click **`ServerPickerPlus.exe`**.
-5. Approve the Windows **User Account Control (UAC)** prompt. ServerPicker+ needs administrator permission solely so it can add and remove its own Windows Firewall rules.
-   > **SmartScreen notice:** Because ServerPicker+ V1.0 Beta is an independent open-source project without a paid code-signing certificate, Windows SmartScreen may show an *"Unknown publisher"* prompt on first run. Only proceed after verifying you downloaded directly from the official `fahim-dskun/serverpicker-plus` Releases page and checked `SHA256SUMS.txt`.
+1. Open the [Releases page](https://github.com/fahim-dskun/serverpicker-plus/releases).
+2. Download `ServerPickerPlus-v1.0.0-beta.2-win-x64.zip` (and optionally verify it against `SHA256SUMS.txt`).
+3. Extract the entire folder somewhere permanent, such as `Documents\ServerPickerPlus\`. Keep `ServerPickerPlus.exe`, the `.dll` files (`av_libglesv2.dll`, `libHarfBuzzSharp.dll`, `libSkiaSharp.dll`), and `ServerDefinitions.json` together in the same folder.
+4. Run `ServerPickerPlus.exe` and approve the UAC prompt so it can add and remove its own Windows Firewall rules.
+   > **SmartScreen notice:** Because this is an unsigned open-source build without a paid code-signing certificate, Windows SmartScreen may show an "Unknown publisher" warning on first run. Only proceed if you downloaded directly from `fahim-dskun/serverpicker-plus` and verified `SHA256SUMS.txt`.
 
-### Linux (64-bit, `iptables` — Experimental)
+### Linux (64-bit, `iptables`, Experimental)
 
-> **A note for Linux users:** Linux support is still experimental. The Linux version has been built successfully, but I primarily use Windows and haven't been able to thoroughly test it across different Linux distributions and desktop environments. If you're a Linux user or developer, feedback, bug reports, and contributions are welcome. If you encounter an issue, feel free to open a GitHub issue or submit a pull request, and I'll look into it.
+> I primarily use Windows, so I haven't been able to test the Linux build across different distributions and desktop environments. Linux support is experimental. If you run into issues on Linux, please open an issue or pull request.
 
-1. Open the **[ServerPicker+ Releases](https://github.com/fahim-dskun/serverpicker-plus/releases)** page.
-2. Download **`ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`**.
-3. Extract the archive into a folder (`tar -xzf ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`) keeping **`ServerPickerPlus`**, **`libHarfBuzzSharp.so`**, **`libSkiaSharp.so`**, **`ServerDefinitions.json`**, and **`RunServerPickerPlus.sh`** together.
-4. Make the launcher script executable if needed and run it:
+1. Open the [Releases page](https://github.com/fahim-dskun/serverpicker-plus/releases).
+2. Download `ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`.
+3. Extract the archive (`tar -xzf ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`), keeping `ServerPickerPlus`, `libHarfBuzzSharp.so`, `libSkiaSharp.so`, `ServerDefinitions.json`, and `RunServerPickerPlus.sh` together.
+4. Make the launcher script executable and run it:
    ```bash
    chmod +x RunServerPickerPlus.sh
    ./RunServerPickerPlus.sh
    ```
-   Using `RunServerPickerPlus.sh` keeps your desktop session environment working (for tray icons and opening links) while handling executable permissions and `iptables` elevation.
-5. **Linux requirements & notes:**
-   - Standard **`iptables`** with `sudo` access is required to apply or clear server blocks (distributions using `nftables`-only setups without `iptables-nft` compatibility or immutable OS sandboxes are not supported out of the box).
-   - **Audio (optional):** Tactile UI sounds look for `pw-play` (PipeWire), `paplay` (PulseAudio), or `aplay` (ALSA). If none are installed, ServerPicker+ still works silently and notes it in Audio settings.
-   - **System tray:** Uses StatusNotifierItem / AppIndicator on GNOME/KDE; minimal window managers without tray support fall back to normal window minimizing.
+   `RunServerPickerPlus.sh` preserves your desktop session environment for tray icons and links while handling executable permissions and `iptables` elevation.
+5. **Requirements and notes:**
+   - Needs standard `iptables` with `sudo` access (`nftables`-only setups without `iptables-nft` compatibility or immutable sandboxes are not supported out of the box).
+   - UI sounds are optional and use `pw-play` (PipeWire), `paplay` (PulseAudio), or `aplay` (ALSA).
+   - System tray uses StatusNotifierItem / AppIndicator on GNOME and KDE; window managers without tray support minimize normally.
 
-### Using ServerPicker+ (Quick workflow)
+### Quick workflow
 
-*Only apply network changes on computers and networks you are authorized to manage.*
+*Only change firewall rules on machines and networks you are authorized to manage.*
 
-1. **Choose a game** on the home screen (`Counter-Strike 2`, `Deadlock`, `Marathon`, `THE FINALS`, or `CS2 Perfect World`).
-2. **Wait a moment for latency & firewall checks** to finish (or click **Refresh** anytime).
-3. **Click server rows to select them** — clicking a row checks its box so you can act on it, **it does not change your firewall yet**.
-4. **Apply your choice** using the bottom bar, top-right **Presets ▾** menu, or right-click menu:
-   - Want to skip specific regions? Select those unwanted servers and click **Block Selected**, or click **Block All (This Game)** to block all regions and only unblock what you need.
-   - Prefer only 1 server right now? **Right-click** that server row and choose **Only use this server (block others)**.
-   - Prefer 2 or 3 good servers? Select your favorite servers, click **+ Save as Preset**, leave **"Selected servers are ALLOWED"** checked, and click **Save & Apply**—then switch presets anytime from **Presets ▾**.
-   - Want to return to normal anytime? Click **Unblock All (This Game)** in green on the dashboard, or choose **Unblock and Exit** when closing the app.
-
----
+1. Pick a game on the home screen (`Counter-Strike 2`, `Deadlock`, `Marathon`, `THE FINALS`, or `CS2 Perfect World`).
+2. Wait for ping and firewall checks to finish, or click **Refresh**.
+3. Click rows to select them (selecting a row only checks its box; it does not touch your firewall yet).
+4. Apply changes with the bottom bar, the **Presets** menu, or right-click:
+   - Click **Block Selected** to skip specific regions, or **Block All (This Game)** and unblock only what you want.
+   - Right-click a server and choose **Only use this server (block others)** to keep a single region open.
+   - Select 2 or 3 preferred servers, click **+ Save as Preset**, leave **Selected servers are ALLOWED** checked, and click **Save & Apply**.
+   - Click **Unblock All (This Game)** or pick **Unblock and Exit** on close to return to normal.
 
 ## Frequently asked questions
 
-### Will ServerPicker+ guarantee a specific matchmaking server?
-No. Blocking relay regions removes them as routes your computer can reach, which guides matchmaking toward what's left, but the game's matchmaker still decides the final server.
+**Will ServerPicker+ guarantee a specific matchmaking server?**
+No. Blocking relay regions stops your PC from reaching them, which narrows what the matchmaker can pick, but the game's matchmaker still makes the final call.
 
-### Can I use it when playing with friends from other regions?
-Yes, that's one of the main reasons people use it. If friends live far apart, leaving a shared middle-ground region unblocked while blocking distant regions can help avoid matches heavily skewed toward one player. Everyone in the party still depends on their own ISP routing and the game's matchmaking rules.
+**Will it lower my ping?**
+It can prevent matches on faraway or poorly routed relays, but it cannot speed up your internet connection or improve routing to servers that are already closest to you.
 
-### Will it lower my ping?
-Sometimes avoiding faraway or badly routed regions gives you steadier, lower-ping matches, especially when matchmaking would otherwise put you out of region. However, it cannot speed up your internet connection or improve routing to servers that are already the closest ones to you.
+**Why does it ask for administrator or `sudo` permission?**
+Editing Windows Firewall rules and Linux `iptables` rules requires elevated privileges. ServerPicker+ never touches game files and only manages its own tagged firewall rules.
 
-### Why is administrator / `sudo` permission required?
-Creating and removing operating-system firewall rules (Windows Firewall and Linux `iptables`) requires elevated permissions. ServerPicker+ does not alter game files and only manages its own tagged firewall rules.
+**Is ServerPicker+ a VPN?**
+No. It does not tunnel or route your traffic through third-party servers.
 
-### Is ServerPicker+ a VPN?
-No. It does not route, encrypt, or tunnel your internet traffic through third-party servers. Your connection stays direct between your PC and Valve/game servers.
+**What if matchmaking takes too long or fails to confirm a match?**
+You likely blocked too many nearby regions. Unblock one or two nearby backup regions, or click **Unblock All (This Game)**.
 
-### Does ServerPicker+ modify my game files?
-No. It never modifies CS2, Deadlock, Marathon, THE FINALS, or Steam files.
+**What does "Unblocked" mean?**
+It means ServerPicker+ has no active block rule for that region on your PC. It cannot override blocks set by your router, ISP, VPN, or school/work network.
 
-### Can I close the application after blocking servers?
-Yes. In **Settings → General**, you can choose whether closing the window exits completely or minimizes to the tray, and whether active blocks should stay active or prompt/unblock on exit.
+**What if I used Server Picker X before?**
+At startup, ServerPicker+ checks for older `server_picker_x_*` rules and lets you review or clear them under **Settings -> Recovery**. It can also migrate your old `settings.json` on first run while keeping a backup.
 
-### What if matchmaking takes longer or fails to confirm a match?
-If you block too many regions—or block every low-ping region near you—the matchmaker may take longer to find a match or fail to confirm one. Try unblocking one or two nearby backup regions, or click **Unblock All (This Game)** to reset quickly.
+**Is it approved by Valve or other publishers?**
+No. It is an independent community tool with no affiliation with Valve, Bungie, Embark Studios, or anti-cheat providers.
 
-### What does "Unblocked" mean?
-**Unblocked** means ServerPicker+ does not have an active block rule for that server on your PC. If your router, ISP, VPN, or an external company/school firewall already blocks that region, ServerPicker+ cannot override those external rules.
+**Is Linux supported?**
+Linux support is experimental via `ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz` and `./RunServerPickerPlus.sh` for 64-bit desktops with `iptables`. Feedback and PRs from Linux users are welcome.
 
-### What happens if I previously used Server Picker X?
-ServerPicker+ checks for older `server_picker_x_*` firewall rules at startup and lets you review or clean them safely under **Settings → Recovery** without deleting them automatically behind your back. It can also migrate your old `settings.json` automatically on first run while keeping a backup. Ambiguous third-party rules are left untouched.
-
-### Is it officially approved by Valve or other game publishers?
-No. ServerPicker+ is an independent community open-source tool and has no affiliation with or endorsement from Valve, Bungie, Embark Studios, or anti-cheat providers.
-
-### Why is Windows showing a security warning?
-Because the portable `.exe` is currently unsigned (open-source community builds don't include an expensive commercial EV code-signing certificate). Always download directly from this repository's official Releases page and verify `SHA256SUMS.txt` before running.
-
-### Is Linux supported?
-Linux support is currently experimental via `ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz` and `./RunServerPickerPlus.sh` for 64-bit desktops using standard `iptables` (`sudo`). I primarily develop and test on Windows, so distribution-specific tray, audio, and `iptables` edge cases haven't been thoroughly tested across Linux desktop environments—feedback and PRs from Linux users are very welcome.
-
-### How do I report a problem?
-Open an issue on the [GitHub Issues page](https://github.com/fahim-dskun/serverpicker-plus/issues) and include:
-- Your OS (e.g., Windows 11, Ubuntu 24.04) and ServerPicker+ version (`1.0.0-beta.2`)
-- What you expected vs. what happened
-- Non-sensitive log entries from **Settings → About → Open Log Directory** (`logs\server_picker_plus_log.txt`, omitting any personal info)
-
----
+**How do I report a bug?**
+Open an issue on the [Issues page](https://github.com/fahim-dskun/serverpicker-plus/issues) with your OS, ServerPicker+ version (`1.0.0-beta.2`), steps to reproduce, and relevant non-sensitive lines from **Settings -> About -> Open Log Directory** (`logs\server_picker_plus_log.txt`).
 
 ## Troubleshooting
 
 | Issue | Likely Cause | What to Try |
 | :--- | :--- | :--- |
-| **"Unable to load servers"** on launch | No internet access or Steam SDR API temporarily unreachable | Check internet/DNS in **Settings → Diagnostics**, disable strict VPNs temporarily, and click **Retry Connection**. |
-| **Buttons do nothing / firewall errors** | App launched without Administrator (`sudo`) rights or missing adjacent files | On Windows, run `ServerPickerPlus.exe` from the extracted folder with UAC approved. On Linux, launch via `./RunServerPickerPlus.sh`. |
-| **Servers show `—` or `Unreachable`** | Active block, strict VPN/router firewall, or offline relays | Unblock the region and click **Refresh**, or run **Settings → Diagnostics**. |
-| **No UI sound when clicking** | Audio disabled, volume at `0%`, or no output device / Linux audio player | Open **Settings → Audio**, ensure switch is ON and volume > 0%, check the status line below the slider, or click **Restore Defaults (30%)**. |
-| **"Leftover / Legacy rules detected" banner** | Previous session crashed/exited with blocks active, or old Server Picker X rules exist | Click **Clean Up Rules (All Games)** or inspect details in **Settings → Recovery**. |
-
----
+| **"Unable to load servers"** on launch | No internet access or Steam SDR API unreachable | Check internet/DNS in **Settings -> Diagnostics**, temporarily turn off strict VPNs, and click **Retry Connection**. |
+| **Buttons do nothing / firewall errors** | App not run as Admin (`sudo`) or missing files | Run `ServerPickerPlus.exe` from the extracted folder with UAC approved on Windows, or launch `./RunServerPickerPlus.sh` on Linux. |
+| **Servers show a dash or `Unreachable`** | Active block, strict VPN/router firewall, or offline relays | Unblock the region and click **Refresh**, or run **Settings -> Diagnostics**. |
+| **No UI sound when clicking** | Audio off, volume at `0%`, or no Linux audio player | Check **Settings -> Audio**, verify the switch is ON and volume > 0%, or click **Restore Defaults (30%)**. |
+| **"Leftover / Legacy rules detected" banner** | Previous session exited with blocks active, or old Server Picker X rules exist | Click **Clean Up Rules (All Games)** or inspect details in **Settings -> Recovery**. |
 
 <details>
-<summary>Platform requirements &amp; technical architecture (for power users &amp; contributors)</summary>
+<summary>Technical details and architecture</summary>
 
-### Platform Requirements
-- **Windows**: Windows 10 / Windows 11 (x64), Windows Defender Firewall service enabled (`INetFwPolicy2` COM API), Administrator elevation for live firewall edits. Runtime ships self-contained (`.NET 10` bundled).
-- **Linux**: 64-bit Linux with `iptables` (`sudo`), X11 or Wayland desktop environment, optional `pw-play` / `paplay` / `aplay` for UI audio, optional SNI/AppIndicator extension for system tray.
-
-### Architecture & Config Locations
-- **UI & Pattern**: C# / `.NET 10`, **Avalonia UI 12**, **CommunityToolkit.Mvvm**, **Microsoft.Extensions.DependencyInjection**
-- **Firewall Ownership**: Explicit `ServerPickerPlus` rule naming, grouping, and `SP+;v1;` metadata on Windows; isolated `SERVERPICKER_PLUS` `iptables` chain on Linux. System-wide resets (`netsh advfirewall reset` / `iptables -F`) are never executed.
-- **Audio Pipeline**: In-memory 16-bit PCM synthesis played through Windows `winmm.dll` (`waveOut`) with event synchronization, or `pw-play`/`paplay`/`aplay` on Linux.
-- **User Data Paths**: `%AppData%\ServerPickerPlus\` (Windows) or `~/.config/ServerPickerPlus/` (Linux) for `settings.json`, logs (`server_picker_plus_log.txt`), and backups.
-- **Automated Test Scope**: `ServerPickerX.Tests` exercises mocked firewall, settings, ping, diagnostics, lifecycle, audio, and versioning layers. See [`docs/TESTING.md`](docs/TESTING.md) for current verification status and critical safety checks.
+- **Windows**: Windows 10/11 (x64), Windows Defender Firewall service (`INetFwPolicy2` COM API), Administrator elevation for live firewall edits. Ships self-contained on `.NET 10`.
+- **Linux**: 64-bit Linux with `iptables` (`sudo`), X11 or Wayland, optional `pw-play` / `paplay` / `aplay` for audio, optional SNI/AppIndicator for tray icons.
+- **Stack**: C# / `.NET 10`, Avalonia UI 12, `CommunityToolkit.Mvvm`, `Microsoft.Extensions.DependencyInjection`.
+- **Firewall ownership**: `ServerPickerPlus` rule naming, grouping, and `SP+;v1;` metadata on Windows; isolated `SERVERPICKER_PLUS` `iptables` chain on Linux. System-wide resets (`netsh advfirewall reset` / `iptables -F`) are never run.
+- **User data**: `%AppData%\ServerPickerPlus\` (Windows) or `~/.config/ServerPickerPlus/` (Linux) for `settings.json`, logs (`server_picker_plus_log.txt`), and backups.
+- **Tests**: `ServerPickerX.Tests` covers mocked firewall, settings, ping, diagnostics, lifecycle, audio, and versioning layers. See [`docs/TESTING.md`](docs/TESTING.md).
 
 </details>
 
 <details>
-<summary>Building from source (Developers)</summary>
+<summary>Building from source</summary>
 
 ```bash
 git clone https://github.com/fahim-dskun/serverpicker-plus.git
@@ -304,10 +200,10 @@ cd serverpicker-plus
 dotnet restore ServerPickerX.slnx
 dotnet build ServerPickerX.slnx -c Debug
 
-# Run Automated Unit Tests (mocked firewall & network layers)
+# Run Unit Tests (mocked firewall & network layers)
 dotnet test ServerPickerX.Tests.slnx
 
-# Run Non-Elevated UI Preview Host (safe fake firewall + real interface audio)
+# Run Non-Elevated UI Preview Host (simulated firewall + real interface audio)
 dotnet run --project .\ServerPickerPlus.Preview\ServerPickerPlus.Preview.csproj -c Debug
 
 # Publish Single-File Release Builds
@@ -315,22 +211,18 @@ dotnet publish ServerPickerX.slnx -c Release -r win-x64
 dotnet publish ServerPickerX.slnx -c Release -r linux-x64
 ```
 
-Release outputs are written to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/publish/`.
+Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/publish/`.
 
 </details>
 
----
+## Credits
 
-## Credits & Attribution
+ServerPicker+ is based on [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by [FN-FAL113](https://github.com/FN-FAL113), which provides the core server definitions, Steam Datagram Relay handling, and firewall concepts. ServerPicker+ is maintained by [fahim-dskun](https://github.com/fahim-dskun/serverpicker-plus). AI coding tools were used to assist with parts of the UI rewrite, refactoring, documentation, and test suite.
 
-**ServerPicker+** is built on [**Server Picker X**](https://github.com/FN-FAL113/server-picker-x), originally developed by [**FN-FAL113**](https://github.com/FN-FAL113). The original project provides the foundation for game server management and Steam Datagram Relay support, while ServerPicker+—maintained by [**fahim-dskun**](https://github.com/fahim-dskun/serverpicker-plus)—focuses on a redesigned OLED interface, original branding, improved presets, interactive audio/visual polish, network diagnostics, and application-scoped recovery.
+See [`docs/ASSETS_AND_LICENSING.md`](docs/ASSETS_AND_LICENSING.md) and [`CHANGELOG.md`](CHANGELOG.md) for asset attribution and version history.
 
-See [`docs/ASSETS_AND_LICENSING.md`](docs/ASSETS_AND_LICENSING.md) and [`CHANGELOG.md`](CHANGELOG.md) for complete modification notices, asset attribution, and version history.
+## License
 
----
+Licensed under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE).
 
-## License & Disclaimer
-
-Licensed under the [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE).
-
-This project is not affiliated with, endorsed by, or associated with Valve Corporation, Bungie, Embark Studios, or any game publisher. All game names and trademarks belong to their respective owners. Use ServerPicker+ only on computers and networks you are authorized to administer.
+This project is not affiliated with Valve Corporation, Bungie, Embark Studios, or any game publisher. All game names and trademarks belong to their respective owners. Use ServerPicker+ only on computers and networks you are authorized to manage.

@@ -233,7 +233,7 @@ namespace ServerPickerX.Services.Network
             sb.AppendLine("--- Connectivity & Firewall Checks ---");
             foreach (DiagnosticCheckItem item in report.Checks)
             {
-                sb.AppendLine($"[{item.Severity}] {item.Name}: {item.StatusText} — {item.Detail}");
+                sb.AppendLine($"[{item.Severity}] {item.Name}: {item.StatusText} - {item.Detail}");
             }
 
             sb.AppendLine();

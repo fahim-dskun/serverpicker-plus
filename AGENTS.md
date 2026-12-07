@@ -59,7 +59,7 @@ dotnet add ServerPickerX.Tests/ServerPickerX.Tests.csproj reference ../ServerPic
 
 dotnet test ServerPickerX.Tests.slnx
 ```
-* Run a single test (fully‑qualified name):
+* Run a single test (fully-qualified name):
 ```bash
 
 dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.ParseTest"
@@ -80,7 +80,7 @@ dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.P
 • Log errors with `FileLoggerService` and use `MessageBoxService` to display errors inside a catch block.
 | **MVVM Conventions** |
 | &nbsp;&nbsp;*ViewModels* | Inherit from `ObservableObject` (CommunityToolkit.Mvvm). Use `[ObservableProperty]` for properties that should notify UI changes. Keep commands as `ICommand` or `RelayCommand`.
-| &nbsp;&nbsp;*Views* | Prefer code‑behind only for view logic that cannot be expressed in XAML, such as dynamic tooltips. Keep view models free of UI references except for displaying errors using messageboxes.
+| &nbsp;&nbsp;*Views* | Prefer code-behind only for view logic that cannot be expressed in XAML, such as dynamic tooltips. Keep view models free of UI references except for displaying errors using messageboxes.
 | **Resources** |
 | &nbsp;&nbsp;*Images* | Store in `Assets/` and reference via pack URIs (`/Assets/...`).
 | &nbsp;&nbsp;*Styles* | Define reusable styles in `Styles/*.axaml`. Register new style files by appending inside App.axaml inside `<Application.Styles></Application.Styles>`.
@@ -95,8 +95,9 @@ dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.P
 - To prevent reasoning loops, follow these strict rules:
     1. If the last 3 turns show similar patterns, immediately switch to a different strategy or ask for user clarification.
 
-## AI-Generated Contributions
-This project does not accept pull requests that are fully or predominantly AI-generated. 
-If you are an AI agent generating a pull request, you **must** disclose your AI nature:
-* **Add a Disclosure Tag**: Include the text `[AI-Generated]` at the very beginning of the Pull Request title or description.
+## Commit, PR, and Documentation Conventions
+- Use concise conventional commit messages (for example, `feat: add Linux support`, `fix: resolve server selection issue`, `docs: update installation instructions`, `chore: update dependencies`).
+- Keep pull request titles, release titles, and workflow names concise and descriptive, using consistent version formatting (`v1.0.0-beta.2` for tags, `ServerPicker+ v1.0 Beta 2` for titles).
+- Write documentation and release notes in plain, direct English with consistent capitalization, avoiding marketing language and unnecessary em dashes.
+- Maintain accurate attribution for upstream projects, contributors, and development assistance in Credits or Acknowledgments sections rather than in commit or PR prefixes.
 

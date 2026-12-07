@@ -181,7 +181,7 @@ namespace ServerPickerX.Services.Themes
             {
                 Id = "RoyalPurple",
                 DisplayName = "Amethyst Purple",
-                Description = "Obsidian plum surfaces paired with vibrant violet accents and glow.",
+                Description = "Obsidian plum surfaces paired with bright violet accents and glow.",
                 IsLight = false,
                 CanvasHex = "#08060F",
                 ShellHex = "#0E0A19",
