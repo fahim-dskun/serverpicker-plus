@@ -1,0 +1,109 @@
+name: Package and release
+
+on:
+  push:
+    tags: ['v*']
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test the release build
+        run: dotnet test ServerPickerX.Tests.slnx -c Release
+      - name: Publish self-contained apps
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $project = 'ServerPickerX/ServerPickerX.csproj'
+          $version = ([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME.Substring(1) }
+          if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$') { throw 'Invalid version tag' }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          foreach ($rid in 'win-x64','linux-x64') {
+            dotnet publish $project -c Release -r $rid --self-contained true -o "publish/$rid" "-p:Version=$version" "-p:InformationalVersion=$version" -p:DebugType=None
+          }
+          Copy-Item RunServerPickerPlus.sh publish/linux-x64/
+      - name: Build installer, portable zip and update feed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $refs = ([xml](Get-Content ServerPickerX/ServerPickerX.csproj -Raw)).Project.ItemGroup.PackageReference
+          $vpk = ($refs | Where-Object Include -eq 'Velopack').Version
+          dotnet tool install -g vpk --version $vpk
+          $pre = $env:VERSION.Contains('-')
+          $feeds = gh api "repos/$env:GITHUB_REPOSITORY/releases" | ConvertFrom-Json
+          $previous = $feeds | Where-Object {
+            !$_.draft -and ($pre -or !$_.prerelease) -and ($_.assets.name -contains 'releases.win.json')
+          } | Select-Object -First 1
+          if ($previous -and $env:GITHUB_REF_TYPE -eq 'tag') {
+            $options = @()
+            if ($pre) { $options += '--pre' }
+            vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN @options
+          } else {
+            Write-Host 'Building a full package without a previous update feed.'
+          }
+          vpk pack -u ServerPickerPlus -v $env:VERSION -p publish/win-x64 --mainExe ServerPickerPlus.exe --icon ServerPickerX/Assets/branding/app-icon.ico
+          New-Item -ItemType Directory -Path assets | Out-Null
+          Copy-Item Releases/*Setup.exe, Releases/releases.win.json, Releases/*.zip -Destination assets
+          Get-ChildItem Releases/*.nupkg | Where-Object Name -Like "*-$env:VERSION-*" | Copy-Item -Destination assets
+          foreach ($pattern in '*Setup.exe','releases.win.json','*.zip','*-full.nupkg') {
+            if (!(Test-Path "assets/$pattern")) { throw "Missing $pattern" }
+          }
+      - name: Archive Linux files with executable permissions
+        shell: python
+        run: |
+          import os, pathlib, tarfile
+          version = os.environ["VERSION"]
+          with tarfile.open(f"assets/ServerPickerPlus-v{version}-linux-x64.tar.gz", "w:gz") as archive:
+              for file in pathlib.Path("publish/linux-x64").iterdir():
+                  info = archive.gettarinfo(str(file), arcname=file.name)
+                  info.mode = 0o755 if file.name in ("RunServerPickerPlus.sh", "ServerPickerPlus") else 0o644
+                  with file.open("rb") as stream:
+                      archive.addfile(info, stream)
+      - name: Compute SHA-256 checksums
+        shell: pwsh
+        run: |
+          $sums = Get-ChildItem assets -File | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          }
+          $sums | Set-Content assets/SHA256SUMS.txt -Encoding ascii
+          Get-Content assets/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: release-assets
+          path: assets/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: assets
+      - name: Publish the existing tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd assets
+          sha256sum --check SHA256SUMS.txt
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "ServerPicker+ $GITHUB_REF_NAME" "${flags[@]}"
