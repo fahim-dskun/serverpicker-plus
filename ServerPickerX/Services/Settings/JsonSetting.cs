@@ -36,6 +36,11 @@ namespace ServerPickerX.Settings
 
         public virtual bool is_clustered { get; set; } = false;
 
+        public bool? include_beta_updates { get; set; }
+        [JsonIgnore]
+        public bool AllowPrereleases => include_beta_updates ??
+            Services.Versions.VersionService.GetCurrentAssemblyVersion().Contains("-beta", StringComparison.OrdinalIgnoreCase);
+
         public string party_display_name { get; set; } = Environment.UserName;
         public string party_server { get; set; } = "";
 
@@ -236,6 +241,7 @@ namespace ServerPickerX.Settings
             language = "English | en-us";
             server_revisions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             is_clustered = false;
+            include_beta_updates = null;
             party_display_name = Environment.UserName;
             party_server = "";
             version_check_on_startup = true;
@@ -315,6 +321,7 @@ namespace ServerPickerX.Settings
                 ? new Dictionary<string, string>(localSettings.server_revisions, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             is_clustered = localSettings.is_clustered;
+            include_beta_updates = localSettings.include_beta_updates;
             party_display_name = string.IsNullOrWhiteSpace(localSettings.party_display_name) ? Environment.UserName : localSettings.party_display_name;
             party_server = localSettings.party_server ?? "";
             version_check_on_startup = localSettings.version_check_on_startup;

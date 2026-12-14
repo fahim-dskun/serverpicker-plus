@@ -26,13 +26,14 @@ namespace ServerPickerX.Tests.Services.Versions
                 => Task.FromResult(_responder(request));
         }
 
-        private static VersionService CreateService(HttpMessageHandler handler, out Mock<IMessageBoxService> msgBox)
+        private static VersionService CreateService(HttpMessageHandler handler, out Mock<IMessageBoxService> msgBox, bool? beta = null)
         {
             msgBox = new Mock<IMessageBoxService>();
             var logger = new Mock<ILoggerService>();
             var loc = new Mock<ILocalizationService>();
             var settings = new JsonSetting(Path.Combine(Path.GetTempPath(), $"spplus-ver-test-{Guid.NewGuid():N}.json"))
             {
+                include_beta_updates = beta,
                 version_check_on_startup = true
             };
 
@@ -42,6 +43,16 @@ namespace ServerPickerX.Tests.Services.Versions
                 loc.Object,
                 new HttpClient(handler),
                 settings);
+        }
+
+        [Fact]
+        public async Task StableChannelSkipsDraftsAndPrereleasesEvenWhenMislabeled()
+        {
+            var service = CreateService(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""[{"tag_name":"v10.0.0","draft":true},{"tag_name":"v9.1.0-beta.1"},{"tag_name":"v9.0.0"}]""")
+            }), out _, beta: false);
+            Assert.Equal("9.0.0", (await service.CheckForUpdatesAsync(isManual: true)).LatestVersion);
         }
 
         [Fact]

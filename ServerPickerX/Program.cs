@@ -1,4 +1,6 @@
 using Avalonia;
+using Velopack;
+using ServerPickerX.Services.Versions;
 using ServerPickerX.Constants;
 using ServerPickerX.Helpers;
 using ServerPickerX.Settings;
@@ -13,7 +15,8 @@ namespace ServerPickerX
         [STAThread]
         public static void Main(string[] args)
         {
-            Services.Party.InviteRegistration.Register();
+            VelopackApp.Build().Run();
+            if (WindowsUpdater.Launch(ref args)) return;
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
 

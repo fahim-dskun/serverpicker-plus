@@ -51,6 +51,7 @@
             <HintPath>libs\Interop.NetFwTypeLib.dll</HintPath>
             <EmbedInteropTypes>true</EmbedInteropTypes>
         </Reference>
+        <PackageReference Include="Velopack" Version="1.2.161" />
         <PackageReference Include="Avalonia" Version="12.0.4" />
         <PackageReference Include="Avalonia.Desktop" Version="12.0.4" />
         <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.4" />

@@ -166,7 +166,7 @@ namespace ServerPickerX.Views
 
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                desktop.Shutdown();
+                desktop.Shutdown(Services.Versions.WindowsUpdater.ExitCode);
             }
             else
             {

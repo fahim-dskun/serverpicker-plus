@@ -87,7 +87,7 @@ namespace ServerPickerX.Tests.ViewModels
             var resetSvc = new ApplicationResetService(firewall, settings, logger.Object, defsPath, AppPaths.GetLogsDirectory(), AppPaths.GetBackupsDirectory());
             var lifecycle = new AppLifecycleCoordinator(firewall, settings, logger.Object);
             var versionSvc = new Mock<IVersionService>();
-            versionSvc.Setup(v => v.CheckVersionAsync()).Returns(Task.CompletedTask);
+            versionSvc.Setup(v => v.CheckForUpdatesAsync(false, default)).ReturnsAsync(new VersionCheckResult());
 
             var vm = new MainShellViewModel(
                 settings,

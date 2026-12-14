@@ -665,7 +665,9 @@ namespace ServerPickerX.ViewModels
 
             if (!IsPreviewMode)
             {
-                _ = _versionService.CheckVersionAsync();
+                if (WindowsUpdater.Failed)
+                    AddToast("Update failed", "Open Releases to try again.", ToastSeverity.Warning);
+                _ = CheckUpdatesAsync(false);
             }
         }
 
@@ -773,6 +775,7 @@ namespace ServerPickerX.ViewModels
                 RestoreLastPresetOnStartup = _settings.restore_last_preset_on_startup;
                 PartyDisplayName = _settings.party_display_name;
                 PartyServer = _settings.party_server;
+                IncludeBetaUpdates = _settings.AllowPrereleases;
                 VersionCheckOnStartup = _settings.version_check_on_startup;
                 SelectedLanguage = Locales.All.Contains(_settings.language) ? _settings.language : Locales.English;
                 SelectedRenderMode = RenderModeOptions.Contains(_settings.render_mode) ? _settings.render_mode : RenderModes.Software;
@@ -2561,15 +2564,6 @@ namespace ServerPickerX.ViewModels
             AudioStatusMessage = result.Succeeded
                 ? "Restored default audio settings (Enabled · 30%)."
                 : $"Restored defaults (Enabled · 30%). {result.DiagnosticMessage}".Trim();
-        }
-
-        [RelayCommand]
-        private async Task CheckUpdatesNowAsync()
-        {
-            VersionCheckStatusMessage = "Checking GitHub releases...";
-            VersionCheckResult result = await _versionService.CheckForUpdatesAsync(isManual: true);
-            VersionCheckStatusMessage = result.Message;
-            _audioService.Play(result.Status == VersionCheckStatus.NetworkError ? TactileSoundKind.Error : TactileSoundKind.Confirm);
         }
 
         // Network Diagnostics & Repair

@@ -30,7 +30,7 @@
             BorderBrush="{DynamicResource OledBorderBrush}"
             BorderThickness="1">
         <Panel>
-            <Grid RowDefinitions="38,Auto,*">
+            <Grid RowDefinitions="38,Auto,Auto,*">
                 <!-- 1. Custom Minimalist OLED Title Bar -->
                 <Grid Grid.Row="0"
                       x:Name="TitleBar"
@@ -129,7 +129,13 @@
                 </Border>
 
                 <!-- 3. Main Content Area -->
-                <Panel Grid.Row="2">
+                <Border Grid.Row="2" Padding="16,6" Background="{DynamicResource OledCardBrush}" IsVisible="{Binding UpdateAvailable}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+                        <TextBlock Text="{Binding UpdateBanner}" VerticalAlignment="Center" />
+                        <Button Classes="oled-btn" Content="{Binding UpdateAction}" Command="{Binding AcceptUpdateCommand}" />
+                    </StackPanel>
+                </Border>
+                <Panel Grid.Row="3">
                     <!-- Screen 1: Game Picker -->
                     <shell:GamePickerView IsVisible="{Binding IsGamePickerVisible}" />
 

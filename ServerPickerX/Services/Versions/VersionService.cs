@@ -3,7 +3,6 @@ using ServerPickerX.Services.Localizations;
 using ServerPickerX.Services.Loggers;
 using ServerPickerX.Services.MessageBoxes;
 using ServerPickerX.Settings;
-using ServerPickerX.Views;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -124,7 +123,7 @@ namespace ServerPickerX.Services.Versions
         {
             string currentVersion = GetCurrentAssemblyVersion();
 
-            if (!isManual && (MainWindow.IsDebugBuild || !_jsonSettings.version_check_on_startup))
+            if (!isManual && !_jsonSettings.version_check_on_startup)
             {
                 return new VersionCheckResult
                 {
@@ -196,7 +195,7 @@ namespace ServerPickerX.Services.Versions
                     ? parsedCurrent
                     : new SemanticVersion(1, 0, 0);
 
-                // Pick highest eligible non-draft release; ignore prereleases when running a stable release
+                // GitHub can mark a prerelease as stable. Check the tag too.
                 JsonObject? candidateRelease = null;
                 SemanticVersion? bestCandidateVersion = null;
                 foreach (JsonNode? node in jsonArray)
@@ -208,7 +207,7 @@ namespace ServerPickerX.Services.Versions
 
                     bool isDraft = obj["draft"]?.GetValue<bool>() ?? false;
                     bool isPrerelease = obj["prerelease"]?.GetValue<bool>() ?? false;
-                    if (isDraft || (isPrerelease && !currentParsed.IsPrerelease))
+                    if (isDraft || (isPrerelease && !_jsonSettings.AllowPrereleases))
                     {
                         continue;
                     }
@@ -219,6 +218,7 @@ namespace ServerPickerX.Services.Versions
                         continue;
                     }
 
+                    if (parsedTag.IsPrerelease && !_jsonSettings.AllowPrereleases) continue;
                     if (bestCandidateVersion == null || parsedTag.CompareTo(bestCandidateVersion) > 0)
                     {
                         bestCandidateVersion = parsedTag;
@@ -227,6 +227,16 @@ namespace ServerPickerX.Services.Versions
                 }
 
                 string? rawTag = candidateRelease?["tag_name"]?.ToString() ?? jsonArray[0]?["tag_name"]?.ToString();
+                if (candidateRelease == null && TryParseSemVer(rawTag, out _))
+                {
+                    return new VersionCheckResult
+                    {
+                        Status = VersionCheckStatus.UpToDate,
+                        CurrentVersion = currentVersion,
+                        ReleaseUrl = AppMetadata.ReleasesUrl,
+                        Message = "No newer releases on this channel."
+                    };
+                }
                 string releaseUrl = candidateRelease?["html_url"]?.ToString()
                     ?? jsonArray[0]?["html_url"]?.ToString()
                     ?? AppMetadata.ReleasesUrl;
@@ -244,8 +254,7 @@ namespace ServerPickerX.Services.Versions
                     };
                 }
 
-                bool latestIsPrerelease = candidateRelease?["prerelease"]?.GetValue<bool>() ?? latestVersion.IsPrerelease;
-                if (!(latestIsPrerelease && !currentParsed.IsPrerelease) && latestVersion.CompareTo(currentParsed) > 0)
+                if (latestVersion.CompareTo(currentParsed) > 0)
                 {
                     return new VersionCheckResult
                     {
