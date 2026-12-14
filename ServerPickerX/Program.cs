@@ -17,7 +17,7 @@ namespace ServerPickerX
         {
             VelopackApp.Build().Run();
             if (WindowsUpdater.Launch(ref args)) return;
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            Environment.ExitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
 
         public static AppBuilder BuildAvaloniaApp()

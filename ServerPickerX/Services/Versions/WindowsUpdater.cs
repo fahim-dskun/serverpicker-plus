@@ -46,8 +46,8 @@ internal static class WindowsUpdater
     {
         if (OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess && args is [ChildFlag, ..])
         {
-            HasLauncher = true;
             Failed = args is [ChildFlag, "--update-failed"];
+            HasLauncher = !Failed;
             args = args[1..];
             return false;
         }
@@ -79,8 +79,6 @@ internal static class WindowsUpdater
                     start.ArgumentList.Add("--update-failed");
                     using var retry = Process.Start(start);
                     retry?.WaitForExit();
-                    if (retry?.ExitCode is InstallStable or InstallBeta)
-                        Process.Start(new ProcessStartInfo(AppMetadata.ReleasesUrl) { UseShellExecute = true });
                 }
             }
         }
