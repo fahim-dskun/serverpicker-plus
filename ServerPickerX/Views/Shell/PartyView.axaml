@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:ServerPickerX.ViewModels"
+             x:Class="ServerPickerX.Views.Shell.PartyView"
+             x:DataType="vm:MainShellViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="24" Spacing="16" MaxWidth="760" HorizontalAlignment="Stretch">
+            <TextBlock Text="Party" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="Everyone follows the host’s applied server rules. Pause to make your own changes. Leaving restores your previous rules."
+                       Foreground="{DynamicResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
+            <Border Background="{DynamicResource OledCardBrush}" BorderBrush="{DynamicResource OledBorderBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="18" IsVisible="{Binding !PartyActive}">
+                <StackPanel Spacing="12" IsEnabled="{Binding !PartyConnecting}">
+                    <TextBlock Text="Display name" FontWeight="Medium" />
+                    <TextBox Text="{Binding PartyDisplayName}" MaxLength="32" />
+                    <Button Classes="oled-primary-btn" Content="Create Party" Command="{Binding CreatePartyCommand}" />
+                    <Separator Background="{DynamicResource OledBorderBrush}" Height="1" />
+                    <TextBlock Text="Have an invite?" FontWeight="Medium" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Text="{Binding InviteInput}" PlaceholderText="Party code or invite link" MaxLength="64" />
+                        <Button Grid.Column="1" Margin="10,0,0,0" Classes="oled-btn" Content="Join Party" Command="{Binding JoinPartyCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <Button Classes="oled-btn" IsVisible="{Binding PartyConnecting}" Content="Cancel" Command="{Binding LeavePartyCommand}" />
+            <StackPanel IsVisible="{Binding PartyActive}" Spacing="12">
+                <TextBlock Text="{Binding PartySummary}" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding InviteLink}" />
+                <WrapPanel>
+                    <Button Classes="oled-btn" Margin="0,0,8,6" Content="Copy Code" Command="{Binding CopyCodeCommand}" />
+                    <Button Classes="oled-btn" Margin="0,0,8,6" Content="Copy Invite Link" Command="{Binding CopyInviteCommand}" />
+                    <Button Classes="oled-btn" Margin="0,0,8,6" IsVisible="{Binding !PartyHost}" Content="{Binding PauseLabel}" Command="{Binding TogglePartyPauseCommand}" />
+                    <Button Classes="oled-btn" Margin="0,0,8,6" Content="Leave Party" Command="{Binding LeavePartyCommand}" />
+                </WrapPanel>
+                <StackPanel Spacing="8" IsVisible="{Binding ShowTransferPrompt}">
+                    <TextBlock Text="{Binding TransferPrompt}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Classes="oled-primary-btn" Content="Confirm Transfer" Command="{Binding ConfirmTransferCommand}" />
+                        <Button Classes="oled-btn" Content="Cancel" Command="{Binding CancelTransferCommand}" />
+                    </StackPanel>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Members}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PartyMember">
+                            <Border Padding="14,9" Margin="0,0,0,5" CornerRadius="8" Background="{DynamicResource OledCardBrush}">
+                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="1" IsVisible="{Binding IsHost}" CornerRadius="6" Padding="10,4"
+                                            BorderThickness="1" BorderBrush="{DynamicResource OledActiveNavBorderBrush}">
+                                        <TextBlock Text="Host" FontWeight="SemiBold" />
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="Paused" Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding SyncPaused}" />
+                                    <Button Grid.Column="2" Classes="oled-btn" Content="Make Host" IsVisible="{Binding CanTransfer}"
+                                            Command="{Binding $parent[ItemsControl].((vm:MainShellViewModel)DataContext).RequestTransferCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <Button Classes="oled-btn" IsVisible="{Binding RestorePending}" Content="Retry Restore" Command="{Binding LeavePartyCommand}" />
+            <TextBlock Text="{Binding PartyStatus}" TextWrapping="Wrap" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

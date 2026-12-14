@@ -36,6 +36,9 @@ namespace ServerPickerX.Settings
 
         public virtual bool is_clustered { get; set; } = false;
 
+        public string party_display_name { get; set; } = Environment.UserName;
+        public string party_server { get; set; } = "";
+
         public virtual bool version_check_on_startup { get; set; } = true;
 
         public virtual List<PresetModel> server_presets { get; set; } = [];
@@ -233,6 +236,8 @@ namespace ServerPickerX.Settings
             language = "English | en-us";
             server_revisions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             is_clustered = false;
+            party_display_name = Environment.UserName;
+            party_server = "";
             version_check_on_startup = true;
             server_presets = [];
             last_selected_preset_names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -310,6 +315,8 @@ namespace ServerPickerX.Settings
                 ? new Dictionary<string, string>(localSettings.server_revisions, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             is_clustered = localSettings.is_clustered;
+            party_display_name = string.IsNullOrWhiteSpace(localSettings.party_display_name) ? Environment.UserName : localSettings.party_display_name;
+            party_server = localSettings.party_server ?? "";
             version_check_on_startup = localSettings.version_check_on_startup;
             server_presets = (localSettings.server_presets ?? [])
                 .Where(p => p != null && !string.IsNullOrWhiteSpace(p.Name) && !string.IsNullOrWhiteSpace(p.GameMode))

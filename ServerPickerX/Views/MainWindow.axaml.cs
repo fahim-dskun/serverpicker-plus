@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -38,6 +39,8 @@ namespace ServerPickerX.Views
         private TrayIcon? _trayIcon;
         private bool _forceBypassClosePrompt;
         private bool _isClosingFlowActive;
+        private bool _ready;
+        internal string? PendingInvite { get; set; }
 
         public MainWindow()
         {
@@ -46,6 +49,16 @@ namespace ServerPickerX.Views
 
             _shellViewModel = ServiceLocator.GetRequiredService<MainShellViewModel>();
             DataContext = _shellViewModel;
+            _shellViewModel.CopyPartyText += async text =>
+            {
+                try
+                {
+                    if (Clipboard == null) return;
+                    await Clipboard.SetTextAsync(text);
+                    _shellViewModel.PartyStatus = "Copied to clipboard.";
+                }
+                catch (Exception) { _shellViewModel.PartyStatus = "Clipboard unavailable. Select the link to copy it."; }
+            };
 
             _shellViewModel.RequestTrayMinimize += MinimizeToTray;
             _shellViewModel.RequestForceApplicationExit += ForceExitApplication;
@@ -56,11 +69,19 @@ namespace ServerPickerX.Views
             SetupTrayIcon();
             await _shellViewModel.InitializeAsync(InitialPreviewScreen, InitialPreviewGameId);
             UpdateTrayMenuText();
+            _ready = true;
+            if (PendingInvite != null) _shellViewModel.OpenInvite(PendingInvite);
         }
 
-        public void ActivateFromExternalSignal()
+        public void ActivateFromExternalSignal(string? code)
         {
-            Dispatcher.UIThread.Post(RestoreFromTray);
+            Dispatcher.UIThread.Post(() =>
+            {
+                RestoreFromTray();
+                if (code == null) return;
+                if (_ready) _shellViewModel.OpenInvite(code);
+                else PendingInvite = code;
+            });
         }
 
         private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)

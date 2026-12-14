@@ -35,6 +35,7 @@ namespace ServerPickerX.ViewModels
         GamePicker,
         Servers,
         Presets,
+        Party,
         Settings
     }
 
@@ -88,6 +89,7 @@ namespace ServerPickerX.ViewModels
         [NotifyPropertyChangedFor(nameof(IsServersTabVisible))]
         [NotifyPropertyChangedFor(nameof(IsPresetsTabVisible))]
         [NotifyPropertyChangedFor(nameof(IsSettingsTabVisible))]
+        [NotifyPropertyChangedFor(nameof(IsPartyTabVisible))]
         private ShellSection currentSection = ShellSection.GamePicker;
 
         public bool IsGamePickerVisible => CurrentSection == ShellSection.GamePicker;
@@ -220,10 +222,10 @@ namespace ServerPickerX.ViewModels
         public bool HasServersLoadError => !string.IsNullOrWhiteSpace(ServersLoadError);
         public bool IsDashboardReady => !IsLoadingServers && !HasServersLoadError;
         public bool ShowDashboardCounters => IsDashboardReady && TotalServerCount > 0;
-        public bool CanBlockSelected => SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
-        public bool CanUnblockSelected => SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
-        public bool CanBlockAll => SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
-        public bool CanUnblockAll => SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
+        public bool CanBlockSelected => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
+        public bool CanUnblockSelected => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
+        public bool CanBlockAll => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
+        public bool CanUnblockAll => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
 
         [ObservableProperty]
         private bool hasNoFilteredServers;
@@ -769,6 +771,8 @@ namespace ServerPickerX.ViewModels
                 WarnBeforeExitWithBlockedServers = _settings.warn_before_exit_with_blocked_servers;
                 RememberLastGame = _settings.remember_last_game;
                 RestoreLastPresetOnStartup = _settings.restore_last_preset_on_startup;
+                PartyDisplayName = _settings.party_display_name;
+                PartyServer = _settings.party_server;
                 VersionCheckOnStartup = _settings.version_check_on_startup;
                 SelectedLanguage = Locales.All.Contains(_settings.language) ? _settings.language : Locales.English;
                 SelectedRenderMode = RenderModeOptions.Contains(_settings.render_mode) ? _settings.render_mode : RenderModes.Software;
@@ -902,6 +906,12 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task CleanupStartupRulesAsync()
         {
+            if (PartyActive || PartyConnecting)
+            {
+                ShowAppResetConfirmDialog = false;
+                WarnParty("Leave your party before resetting rules.");
+                return;
+            }
             FirewallCleanupResult result = await _firewallService.RemoveAllOwnedRulesAsync(includeLegacy: false);
             if (result.Succeeded)
             {
@@ -947,7 +957,7 @@ namespace ServerPickerX.ViewModels
 
         private async Task SelectGameInternalAsync(GameCardModel? game, bool allowStartupPresetRestore, bool suppressAudio = false)
         {
-            if (game == null)
+            if (game == null || IsBusyOperation)
             {
                 return;
             }
@@ -1232,6 +1242,8 @@ namespace ServerPickerX.ViewModels
                 .Select(r => r.ServerKey)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+            var activeIps = owned.Where(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus &&
+                r.IsEnabled && r.GameId == SelectedGame.Id).SelectMany(r => r.RemoteAddresses).ToHashSet();
             var blockedIpsAcrossOtherGames = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (FirewallOwnershipRule rule in owned.Where(r =>
                          r.Origin == FirewallRuleOrigin.ServerPickerPlus &&
@@ -1253,7 +1265,8 @@ namespace ServerPickerX.ViewModels
             foreach (ServerModel server in AllServers)
             {
                 string key = GetServerKey(server);
-                bool directlyBlocked = activeKeysForGame.Contains(key);
+                int matching = server.RelayModels.Count(r => activeIps.Contains(r.IPv4));
+                bool directlyBlocked = activeKeysForGame.Contains(key) || (matching > 0 && matching == server.RelayModels.Count);
 
                 var sharedGames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (RelayModel relay in server.RelayModels)
@@ -1274,7 +1287,7 @@ namespace ServerPickerX.ViewModels
 
                 server.FirewallState = directlyBlocked
                     ? ServerFirewallState.Blocked
-                    : (sharedGames.Count > 0 ? ServerFirewallState.Partial : ServerFirewallState.Unblocked);
+                    : (matching > 0 || sharedGames.Count > 0 ? ServerFirewallState.Partial : ServerFirewallState.Unblocked);
             }
 
             UpdateCounts();
@@ -1627,6 +1640,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
+            if (!CanEditRules || IsBusyOperation) return;
             IsBusyOperation = true;
             foreach (ServerModel s in targets)
             {
@@ -1662,6 +1676,7 @@ namespace ServerPickerX.ViewModels
             finally
             {
                 IsBusyOperation = false;
+                await PublishPartyAsync();
             }
         }
 
@@ -1681,6 +1696,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
+            if (!CanEditRules || IsBusyOperation) return;
             IsBusyOperation = true;
             try
             {
@@ -1711,6 +1727,7 @@ namespace ServerPickerX.ViewModels
             finally
             {
                 IsBusyOperation = false;
+                await PublishPartyAsync();
             }
         }
 
@@ -1735,6 +1752,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
+            if (!CanEditRules || IsBusyOperation) return;
             IsBusyOperation = true;
             try
             {
@@ -1767,11 +1785,12 @@ namespace ServerPickerX.ViewModels
             finally
             {
                 IsBusyOperation = false;
+                await PublishPartyAsync();
             }
         }
 
         // Right-Click Single-Server Context Actions
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanEditRules))]
         private async Task UseOnlyThisServerAsync(ServerModel? target)
         {
             if (target == null || SelectedGame == null || IsBusyOperation || AllServers.Count == 0)
@@ -1780,6 +1799,7 @@ namespace ServerPickerX.ViewModels
             }
 
             List<ServerModel> othersToBlock = AllServers.Where(s => !ReferenceEquals(s, target)).ToList();
+            if (!CanEditRules || IsBusyOperation) return;
             IsBusyOperation = true;
             target.FirewallState = ServerFirewallState.OperationInProgress;
             foreach (ServerModel other in othersToBlock)
@@ -1828,10 +1848,11 @@ namespace ServerPickerX.ViewModels
             finally
             {
                 IsBusyOperation = false;
+                await PublishPartyAsync();
             }
         }
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanEditRules))]
         private async Task BlockSingleServerAsync(ServerModel? target)
         {
             if (target == null || SelectedGame == null || IsBusyOperation)
@@ -1850,7 +1871,7 @@ namespace ServerPickerX.ViewModels
             await ExecuteBlockServersAsync([target]);
         }
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanEditRules))]
         private async Task UnblockSingleServerAsync(ServerModel? target)
         {
             if (target == null || SelectedGame == null || IsBusyOperation)
@@ -1858,6 +1879,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
+            if (!CanEditRules || IsBusyOperation) return;
             IsBusyOperation = true;
             target.FirewallState = ServerFirewallState.OperationInProgress;
             try
@@ -1888,6 +1910,7 @@ namespace ServerPickerX.ViewModels
             finally
             {
                 IsBusyOperation = false;
+                await PublishPartyAsync();
             }
         }
 
@@ -1905,7 +1928,7 @@ namespace ServerPickerX.ViewModels
         }
 
         // Dashboard Quick Preset Switcher
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanEditRules))]
         private async Task ApplyPresetFromDashboardAsync(PresetModel? preset)
         {
             if (preset == null)
@@ -1954,7 +1977,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task SavePresetOnlyAsync() => await SavePresetInternalAsync(applyImmediately: false);
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanEditRules))]
         private async Task SaveAndApplyPresetAsync() => await SavePresetInternalAsync(applyImmediately: true);
 
         private async Task SavePresetInternalAsync(bool applyImmediately)
@@ -2179,7 +2202,7 @@ namespace ServerPickerX.ViewModels
             continuation?.Invoke();
         }
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanEditRules))]
         private async Task ApplySelectedPresetAsync()
         {
             if (SelectedPresetItem != null)
@@ -2195,6 +2218,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
 
+            if (!CanEditRules || IsBusyOperation) return;
             IsBusyOperation = true;
             try
             {
@@ -2247,6 +2271,7 @@ namespace ServerPickerX.ViewModels
             finally
             {
                 IsBusyOperation = false;
+                await PublishPartyAsync();
             }
         }
 
@@ -2613,6 +2638,12 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task RepairManagedFirewallAsync()
         {
+            if (PartyActive || PartyConnecting)
+            {
+                ShowAppResetConfirmDialog = false;
+                WarnParty("Leave your party before resetting rules.");
+                return;
+            }
             NetworkRepairActionResult res = await _repairService.RepairManagedFirewallStateAsync();
             NetworkRepairStatusMessage = res.Message;
             await RefreshServerFirewallStatesAsync();
@@ -2678,6 +2709,12 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task ConfirmAppResetAsync()
         {
+            if (PartyActive || PartyConnecting)
+            {
+                ShowAppResetConfirmDialog = false;
+                WarnParty("Leave your party before resetting rules.");
+                return;
+            }
             ShowAppResetConfirmDialog = false;
             IsResettingApp = true;
             try
@@ -2751,6 +2788,13 @@ namespace ServerPickerX.ViewModels
         // Shutdown & Tray Coordination
         public async Task<bool> HandleCloseRequestAsync(bool forceExit)
         {
+            if ((PartyActive || PartyConnecting || _partyRules?.HasSnapshot == true) &&
+                (forceExit || !string.Equals(_settings.close_behavior, "MinimizeToTray", StringComparison.OrdinalIgnoreCase)))
+            {
+                await LeavePartyAsync();
+                return _partyRules?.HasSnapshot != true;
+            }
+
             ShutdownResult result = await _lifecycle.RequestCloseAsync(
                 forceExit,
                 PromptExitWithBlocksInternalAsync);

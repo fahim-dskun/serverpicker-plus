@@ -1,4 +1,5 @@
 using ServerPickerX.Models;
+using ServerPickerX.Services.Party;
 using ServerPickerX.Services.Loggers;
 using ServerPickerX.Services.SystemFirewalls;
 using ServerPickerX.Settings;
@@ -40,8 +41,8 @@ namespace ServerPickerX.Services.Lifecycle
     {
         bool IsElevated();
         bool TryAcquireSingleInstance();
-        void SignalPrimaryInstanceToActivate();
-        void StartActivationListener(Action onActivateRequested);
+        void SignalPrimaryInstanceToActivate(string? code = null);
+        void StartActivationListener(Action<string?> onActivateRequested);
         Task<IReadOnlyList<FirewallOwnershipRule>> InspectStartupActiveRulesAsync(CancellationToken cancellationToken = default);
         Task<ShutdownResult> RequestCloseAsync(
             bool forceExit,
@@ -53,7 +54,9 @@ namespace ServerPickerX.Services.Lifecycle
     public sealed class AppLifecycleCoordinator : IAppLifecycleCoordinator, IDisposable
     {
         private const string MutexName = @"Local\ServerPickerPlus_SingleInstance_Mutex";
-        private const string PipeName = "ServerPickerPlus_SingleInstance_Activate";
+        // NamedPipeServerStream uses a Unix domain socket on Linux.
+        internal string PipeName { get; init; } = "ServerPickerPlus_" + Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Environment.UserName)))[..16];
 
         private readonly ISystemFirewallService _firewallService;
         private readonly JsonSetting _jsonSetting;
@@ -98,7 +101,7 @@ namespace ServerPickerX.Services.Lifecycle
         {
             try
             {
-                _instanceMutex = new Mutex(initiallyOwned: true, MutexName, out bool createdNew);
+                _instanceMutex = new Mutex(initiallyOwned: true, MutexName + PipeName, out bool createdNew);
                 _ownsMutex = createdNew;
                 return createdNew;
             }
@@ -109,22 +112,23 @@ namespace ServerPickerX.Services.Lifecycle
             }
         }
 
-        public void SignalPrimaryInstanceToActivate()
+        public void SignalPrimaryInstanceToActivate(string? code = null)
         {
             try
             {
-                using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
-                client.Connect(800);
+                using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+                client.Connect(3000);
                 using var writer = new StreamWriter(client);
-                writer.WriteLine("ACTIVATE");
+                writer.Write(PartyProtocol.Normalize(code) is { } valid ? "P:" + valid : "ACTIVATE");
                 writer.Flush();
             }
-            catch
+            catch (Exception ex)
             {
+                _ = _logger.LogWarningAsync($"Activation forwarding failed: {ex.Message}");
             }
         }
 
-        public void StartActivationListener(Action onActivateRequested)
+        public void StartActivationListener(Action<string?> onActivateRequested)
         {
             _pipeCts?.Cancel();
             _pipeCts = new CancellationTokenSource();
@@ -138,26 +142,28 @@ namespace ServerPickerX.Services.Lifecycle
                     {
                         await using var server = new NamedPipeServerStream(
                             PipeName,
-                            PipeDirection.In,
+                            PipeDirection.InOut,
                             1,
                             PipeTransmissionMode.Byte,
-                            PipeOptions.Asynchronous);
+                            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
                         await server.WaitForConnectionAsync(token);
-                        using var reader = new StreamReader(server);
-                        string? line = await reader.ReadLineAsync(token);
-                        if (string.Equals(line, "ACTIVATE", StringComparison.OrdinalIgnoreCase))
-                        {
-                            onActivateRequested();
-                        }
+                        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+                        byte[] buffer = new byte[8];
+                        await server.ReadExactlyAsync(buffer, timeout.Token);
+                        string text = System.Text.Encoding.ASCII.GetString(buffer);
+                        if (text == "ACTIVATE") onActivateRequested(null);
+                        else if (text.StartsWith("P:", StringComparison.Ordinal) && PartyProtocol.Normalize(text[2..]) is { } code) onActivateRequested(code);
                     }
                     catch (OperationCanceledException)
                     {
-                        break;
+                        if (token.IsCancellationRequested) break;
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        await Task.Delay(200, token);
+                        await _logger.LogWarningAsync($"Activation listener failed: {ex.Message}");
+                        await Task.Delay(1000, token);
                     }
                 }
             }, token);

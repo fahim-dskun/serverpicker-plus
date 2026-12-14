@@ -560,7 +560,9 @@ namespace ServerPickerX.Services.SystemFirewalls
                 string serverKey = parts[1];
                 if (!string.Equals(comment, _ownershipService.BuildLinuxComment(gameId, serverKey), StringComparison.Ordinal))
                 {
-                    continue;
+                    // Older grouped keys such as Hong Kong were hashed before spaces became underscores.
+                    serverKey = serverKey.Replace('_', ' ');
+                    if (comment != _ownershipService.BuildLinuxComment(gameId, serverKey)) continue;
                 }
 
                 Match ipMatch = SourceIpRegex().Match(line);

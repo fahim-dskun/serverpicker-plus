@@ -105,9 +105,10 @@ namespace ServerPickerX
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 IAppLifecycleCoordinator lifecycle = ServiceLocator.GetRequiredService<IAppLifecycleCoordinator>();
+                string? invite = desktop.Args is [string input] ? Services.Party.PartyProtocol.Normalize(input) : null;
                 if (!IsPreviewMode && !lifecycle.TryAcquireSingleInstance())
                 {
-                    lifecycle.SignalPrimaryInstanceToActivate();
+                    lifecycle.SignalPrimaryInstanceToActivate(invite);
                     desktop.Shutdown(0);
                     return;
                 }
@@ -117,7 +118,8 @@ namespace ServerPickerX
 
                 if (!IsPreviewMode)
                 {
-                    lifecycle.StartActivationListener(() => mainWindow.ActivateFromExternalSignal());
+                    mainWindow.PendingInvite = invite;
+                    lifecycle.StartActivationListener(mainWindow.ActivateFromExternalSignal);
                 }
             }
 
