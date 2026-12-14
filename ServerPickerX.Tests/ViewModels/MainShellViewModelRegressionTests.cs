@@ -111,6 +111,62 @@ namespace ServerPickerX.Tests.ViewModels
             return (vm, firewall, settings, audio);
         }
 
+#if PARTY_LIVE
+        [Fact]
+        public async Task LiveParty_MirrorsAppliedChangesAndRestoresBothMachines()
+        {
+            var (host, _, _, _) = CreateShell();
+            var (peer, peerRules, _, _) = CreateShell();
+            await host.InitializeAsync(initialGameId: "cs2");
+            await peer.InitializeAsync(initialGameId: "cs2");
+            host.PartyDisplayName = "Test host";
+            peer.PartyDisplayName = "Test member";
+            host.PartyServer = peer.PartyServer = "";
+            var lax = host.AllServers.Single(s => s.Name == "lax");
+            var fra = peer.AllServers.Single(s => s.Name == "fra");
+            await peerRules.BlockServersAsync("cs2", "Counter Strike 2", [fra]);
+            async Task WaitForAsync(Func<bool> condition)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                while (!condition())
+                {
+                    Assert.False(timeout.IsCancellationRequested, $"Host: {host.PartyStatus}, member: {peer.PartyStatus}");
+                    await Task.Delay(100);
+                }
+            }
+
+            try
+            {
+                host.CreatePartyCommand.Execute(null);
+                await WaitForAsync(() => host.PartyHost && host.CanEditRules);
+                lax.IsSelected = true;
+                await host.BlockSelectedCommand.ExecuteAsync(null);
+                peer.InviteInput = host.InviteLink;
+                peer.JoinPartyCommand.Execute(null);
+                await WaitForAsync(() => peer.PartyActive && peer.BlockedServerCount == 1 && fra.FirewallState == ServerFirewallState.Unblocked);
+                Assert.False(peer.CanEditRules);
+                Assert.Equal("lax", Assert.Single(await peerRules.GetOwnedRulesAsync()).ServerKey);
+                await peer.TogglePartyPauseCommand.ExecuteAsync(null);
+                await host.UnblockAllCommand.ExecuteAsync(null);
+                await WaitForAsync(() => host.Members.Any(m => m.SyncPaused));
+                Assert.Single(await peerRules.GetOwnedRulesAsync());
+                await peer.TogglePartyPauseCommand.ExecuteAsync(null);
+                await WaitForAsync(() => peer.BlockedServerCount == 0);
+                host.RequestTransferCommand.Execute(host.Members.Single(m => !m.IsHost));
+                await host.ConfirmTransferCommand.ExecuteAsync(null);
+                await WaitForAsync(() => peer.PartyHost && !host.PartyHost);
+                await peer.LeavePartyCommand.ExecuteAsync(null);
+                await WaitForAsync(() => host.PartyHost);
+                Assert.Equal("fra", Assert.Single(await peerRules.GetOwnedRulesAsync()).ServerKey);
+            }
+            finally
+            {
+                await peer.LeavePartyCommand.ExecuteAsync(null);
+                await host.LeavePartyCommand.ExecuteAsync(null);
+            }
+        }
+#endif
+
         [Fact]
         public async Task SelectionCount_SynchronizesOnDirectPropertyChange_SelectAll_Clear_And_Filter()
         {

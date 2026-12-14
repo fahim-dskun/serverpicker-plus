@@ -35,3 +35,6 @@ jobs:
         run: dotnet build ServerPickerX.slnx --no-restore
       - name: Test (XUnit)
         run: dotnet test ServerPickerX.Tests.slnx
+      - name: Exercise the live party with two simulated desktops
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: dotnet test ServerPickerX.Tests.slnx -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_
