@@ -17,7 +17,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Test the release build
-        run: dotnet test ServerPickerX.Tests.slnx -c Release
+        run: dotnet test ServerPickerX.Tests/ServerPickerX.Tests.csproj -c Release
       - name: Publish self-contained apps
         shell: pwsh
         run: |
