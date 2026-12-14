@@ -1,4 +1,6 @@
+using System.Net;
 using Moq;
+using ServerPickerX.Services.Network;
 using ServerPickerX.Services.Loggers;
 using ServerPickerX.Services.MessageBoxes;
 using ServerPickerX.Services.Servers;
@@ -34,13 +36,18 @@ namespace ServerPickerX.Tests.ViewModels
             _systemFirewallService = new Mock<ISystemFirewallService>();
             _jsonSetting = new Mock<JsonSetting>();
 
+            var probe = new Mock<IPingProbeService>();
+            probe.Setup(p => p.SendPingAsync(It.IsAny<IPAddress>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PingProbeResult(true, 12));
+
             _vm = new MainWindowViewModel(
                 _loggerService.Object,
                 _messageBoxService.Object,
                 _localizationService.Object,
                 _serverDataService.Object,
                 _systemFirewallService.Object,
-                _jsonSetting.Object
+                _jsonSetting.Object,
+                probe.Object
                 );
         }
 
@@ -88,7 +95,7 @@ namespace ServerPickerX.Tests.ViewModels
         {
             // Arrange
             // Test servers are unclustered by default
-            JsonSetting setting = (JsonSetting)ReflectGetField(_vm, "_jsonSetting");
+            JsonSetting setting = (JsonSetting)ReflectGetField(_vm, "_jsonSetting")!;
             ServerData serverData = new()
             {
                 ClusteredServers = ServerModelFactory.Create(3),
@@ -216,7 +223,7 @@ namespace ServerPickerX.Tests.ViewModels
             Assert.True(result);
             foreach (var server in _vm.ServerModels)
             {
-                Assert.Empty(server.Ping);
+                Assert.Equal(string.Empty, server.Ping);
                 Assert.Equal("❌", server.Status);
             }
         }
@@ -434,7 +441,7 @@ namespace ServerPickerX.Tests.ViewModels
             Assert.True(result);
             foreach (var srv in serverModels)
             {
-                Assert.Empty(srv.Ping);
+                Assert.Equal(string.Empty, srv.Ping);
                 Assert.Equal("❌", srv.Status);
             }
         }
@@ -493,7 +500,7 @@ namespace ServerPickerX.Tests.ViewModels
             Assert.Contains(s1, filtered);
         }
 
-        public object ReflectGetField(object obj, string propertyName)
+        public object? ReflectGetField(object obj, string propertyName)
         {
             FieldInfo prop = obj.GetType().GetField(
                 propertyName,

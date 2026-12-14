@@ -7,7 +7,7 @@ namespace ServerPickerX.Services.DependencyInjection.Tests
 {
     public class ServiceLocatorTests
     {
-        public object ReflectGetStaticField(Type classType, string propertyName)
+        public object? ReflectGetStaticField(Type classType, string propertyName)
         {
             FieldInfo prop = classType.GetField(
                 propertyName,
@@ -55,7 +55,7 @@ namespace ServerPickerX.Services.DependencyInjection.Tests
         public void GetService_Throws_WhenNotInitialized()
         {
             // Arrange
-            ServiceLocator.Initialize(null);
+            ServiceLocator.Initialize(null!);
 
             // Act & Assert
             Assert.Throws<InvalidOperationException>(() => ServiceLocator.GetService<IMessageBoxService>());
@@ -84,7 +84,7 @@ namespace ServerPickerX.Services.DependencyInjection.Tests
         public void GetRequiredService_Throws_WhenNotInitialized()
         {
             // Arrange
-            ServiceLocator.Initialize(null);
+            ServiceLocator.Initialize(null!);
 
             // Act & Assert
             Assert.Throws<InvalidOperationException>(() => ServiceLocator.GetRequiredService<IMessageBoxService>());
