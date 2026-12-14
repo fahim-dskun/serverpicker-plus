@@ -2,11 +2,23 @@ name: Build and Test
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
   pull_request:
     branches: [ main ]
 
 jobs:
+  party:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node --test party-worker/room.test.mjs
+      - name: Check deployed party endpoint
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: node party-worker/smoke.mjs wss://serverpicker-party.fahimzzmn93.workers.dev
+
   build:
     runs-on: windows-latest
     env:
