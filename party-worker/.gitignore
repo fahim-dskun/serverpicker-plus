@@ -1,4 +1,8 @@
 node_modules/
 .wrangler/
+.cache/
+coverage/
+dist/
+npm-debug.log*
 .dev.vars*
 .env*

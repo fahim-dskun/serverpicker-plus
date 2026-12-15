@@ -22,8 +22,14 @@ bld/
 # .NET Core / NuGet / Test outputs
 project.lock.json
 project.fragment.lock.json
-artifacts/
+[Aa]rtifacts/
 dist/
+[Pp]ublish/
+/assets/
+*.zip
+*.tar.gz
+*Setup.exe
+*.trx
 *.nupkg
 *.snupkg
 *.binlog
