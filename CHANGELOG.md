@@ -4,6 +4,22 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
+## [1.0.0-beta.3] - 2026-12-14 (`ServerPicker+ V1.0 Beta 3`)
+
+### Added
+
+- **Party mode** keeps up to 12 players on the same server list. When the host blocks or unblocks relays, each app updates its own firewall rules. **Pause Sync** lets you make local changes. Leaving the party or disconnecting permanently restores the rules you had before joining.
+- **Make Host** hands control to another player. If the host loses their connection, they have 15 seconds to reconnect before the longest-connected player takes over.
+- Invite links (`serverpickerplus://join/<CODE>`) launch ServerPicker+ or forward the invite to the running window. You still have to choose **Join Party**.
+- The Windows installer (`ServerPickerPlus-win-Setup.exe`) enables automatic updates through Velopack. Portable Windows and Linux builds show an in-app notice and link to the new release.
+
+### Fixed
+
+- A new host can unblock grouped relays after a handoff.
+- The original desktop process installs Windows updates after the elevated window closes.
+- Windows packages target x64. Release builds keep the language resources and Windows firewall components that the app loads at runtime.
+- Local build archives, release exports and Worker caches stay out of Git.
+
 ## [1.0.0-beta.2] - 2026-12-06 (`ServerPicker+ V1.0 Beta 2`)
 
 ### Added

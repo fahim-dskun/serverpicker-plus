@@ -1,13 +1,13 @@
 # ServerPicker+ Verification & Testing Summary
 
-## 1. Automated Verification (Mocked Layers)
+## 1. Beta 3 release checks
 
-| Check | Command | Scope & Status |
-|------|---------|----------------|
-| **Code Formatting** | `dotnet format ServerPickerX.slnx --verify-no-changes` & `ServerPickerX.Tests.slnx` | `0` formatting issues |
-| **Unit Tests** | `dotnet test ServerPickerX.Tests.slnx -c Debug` | **81 passed, 0 failed, 0 skipped** (mocked Windows/Linux firewall, ping, settings, audio, diagnostics, recovery, themes, tutorial, and SemVer versioning) |
-| **Debug & Preview Builds** | `dotnet build ServerPickerX.slnx -c Debug --no-incremental` & `ServerPickerPlus.Preview` | `0` warnings, `0` errors |
-| **Self-Contained Publish** | `dotnet publish ServerPickerX.slnx -c Release -r win-x64` & `linux-x64` | Single-file binaries built and verified (`1.0.0-beta.2`) |
+| Check | Command or workflow | Coverage |
+|---|---|---|
+| Desktop | `dotnet test ServerPickerX.Tests.slnx` | 104 tests, including rule restoration, invite forwarding and update checks |
+| Party server | `node --test party-worker/room.test.mjs` | 3 room tests |
+| Live party | `dotnet test ServerPickerX.Tests.slnx -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_` | Two simulated desktop clients against the deployed Worker |
+| Packages | [Package and release](../.github/workflows/release.yml) | Release tests, Windows x64 installer, portable ZIP, update feed, full package, Linux x64 archive and checksums |
 
 > Automated unit tests use mocked `IWindowsFirewallPolicyAdapter`, `IProcessService`, and simulated network probes. Passing mocked tests alone do **not** verify live OS firewall behavior.
 

@@ -5,14 +5,14 @@
   <br />
   <br />
 
-  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases">
-    <strong>Download ServerPicker+ for Windows &amp; Linux (Experimental)</strong>
+  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.3">
+    <strong>Download ServerPicker+ v1.0.0-beta.3 for Windows &amp; Linux (experimental)</strong>
   </a>
 
   <br />
   <br />
 
-  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases"><img src="https://img.shields.io/github/v/release/fahim-dskun/serverpicker-plus?include_prereleases" alt="Latest Beta Release" /></a>
+  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.3"><img src="https://img.shields.io/github/v/release/fahim-dskun/serverpicker-plus?include_prereleases" alt="ServerPicker+ v1.0.0-beta.3" /></a>
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-181818" alt="Supported Platforms: Windows and Linux" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/fahim-dskun/serverpicker-plus" alt="GPL-3.0 License" /></a>
   <a href=".github/workflows/build-and-test.yml"><img src="https://github.com/fahim-dskun/serverpicker-plus/actions/workflows/build-and-test.yml/badge.svg" alt="Build and Test" /></a>
@@ -94,22 +94,22 @@ ServerPicker+ keeps the core idea of [Server Picker X](https://github.com/FN-FAL
 
 ## Getting started
 
-> You do not need Git, Visual Studio, or the .NET SDK to run the app. Download the release archive for your OS below.
+> You do not need Git, Visual Studio, or the .NET SDK to run the app. Choose your download below.
 
 ### Windows (10 / 11, 64-bit)
 
-1. Open the [Releases page](https://github.com/fahim-dskun/serverpicker-plus/releases).
-2. Use the Windows `Setup.exe` for automatic updates when available. For a portable installation or older releases, download the Windows ZIP and verify it against `SHA256SUMS.txt`.
-3. For the ZIP, extract the entire folder somewhere permanent, such as `Documents\ServerPickerPlus\`. Keep `ServerPickerPlus.exe`, the `.dll` files (`av_libglesv2.dll`, `libHarfBuzzSharp.dll`, `libSkiaSharp.dll`), and `ServerDefinitions.json` together in the same folder.
-4. Run `ServerPickerPlus.exe` and approve the UAC prompt so it can add and remove its own Windows Firewall rules.
-   > **SmartScreen notice:** Because this is an unsigned open-source build without a paid code-signing certificate, Windows SmartScreen may show an "Unknown publisher" warning on first run. Only proceed if you downloaded directly from `fahim-dskun/serverpicker-plus` and verified `SHA256SUMS.txt`.
+**For automatic updates**, download [ServerPickerPlus-win-Setup.exe](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0-beta.3/ServerPickerPlus-win-Setup.exe) and run it once. If you already use the ZIP, close the portable app first. Start the installed copy from now on.
+
+**To stay portable**, download [ServerPickerPlus-win-Portable.zip](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0-beta.3/ServerPickerPlus-win-Portable.zip), extract the whole folder and run `ServerPickerPlus.exe`. Keep the DLLs and `ServerDefinitions.json` beside it. Portable builds tell you when an update is available.
+
+Windows builds are unsigned. SmartScreen may show an unknown publisher warning. Before opening either download, run `Get-FileHash .\ServerPickerPlus-win-Setup.exe` in PowerShell (substitute the ZIP filename if needed) and compare the result with [SHA256SUMS.txt](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0-beta.3/SHA256SUMS.txt). The app asks for administrator access to manage its Windows Firewall rules.
 
 ### Linux (64-bit, `iptables`, Experimental)
 
 > I primarily use Windows, so I haven't been able to test the Linux build across different distributions and desktop environments. Linux support is experimental. If you run into issues on Linux, please open an issue or pull request.
 
-1. Open the [Releases page](https://github.com/fahim-dskun/serverpicker-plus/releases).
-2. Download the latest `linux-x64.tar.gz` asset.
+1. Download [ServerPickerPlus-v1.0.0-beta.3-linux-x64.tar.gz](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0-beta.3/ServerPickerPlus-v1.0.0-beta.3-linux-x64.tar.gz).
+2. Compare its `sha256sum` output with [SHA256SUMS.txt](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0-beta.3/SHA256SUMS.txt).
 3. Extract the archive (`tar -xzf ServerPickerPlus-v*-linux-x64.tar.gz` in a directory containing one archive), keeping `ServerPickerPlus`, `libHarfBuzzSharp.so`, `libSkiaSharp.so`, `ServerDefinitions.json`, and `RunServerPickerPlus.sh` together.
 4. Make the launcher script executable and run it:
    ```bash
@@ -165,7 +165,7 @@ Wrangler creates the SQLite-backed PartyRoom binding. For a local test, run `npm
 
 ### Updates
 
-On releases with a Windows installer, run **Setup.exe** once, even if you used the old ZIP. Launch the installed app normally and approve the firewall prompt. Choose **Download & Restart** when an update appears. The elevated window closes and the original desktop process handles the installation. Portable Windows and Linux users get **Open Releases** and replace their files manually. Keep using `RunServerPickerPlus.sh` on Linux.
+The installed Windows app uses Velopack. Choose **Download & Restart** to install an update. Portable Windows and Linux builds show **Open Releases** so you can download and replace the files yourself.
 
 **Settings > General** shows your version, a manual check, startup checks and **Include Beta Updates**. Beta builds include prereleases by default. Stable builds skip them unless you opt in.
 
@@ -241,8 +241,8 @@ dotnet test ServerPickerX.Tests.slnx
 dotnet run --project .\ServerPickerPlus.Preview\ServerPickerPlus.Preview.csproj -c Debug
 
 # Publish Single-File Release Builds
-dotnet publish ServerPickerX.slnx -c Release -r win-x64
-dotnet publish ServerPickerX.slnx -c Release -r linux-x64
+dotnet publish ServerPickerX/ServerPickerX.csproj -c Release -r win-x64 -p:PublishTrimmed=false
+dotnet publish ServerPickerX/ServerPickerX.csproj -c Release -r linux-x64 -p:PublishTrimmed=false
 ```
 
 Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/publish/`.
@@ -251,7 +251,7 @@ Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/pub
 
 ## Release builds
 
-Pushes to `develop` test both desktop clients against the deployed Worker and build Windows and Linux packages without publishing them. A version tag such as `v1.0.0-beta.3` runs the release workflow with the tag version. The first Velopack release builds a full package. Later releases download the previous feed to produce deltas when available. Only the publishing job requests write access. It verifies `SHA256SUMS.txt` before creating the GitHub Release.
+Pushes to `develop` run the desktop and Worker tests, exercise two clients against the deployed party service and build both packages. After merging to `main`, push an annotated version tag or use **Actions > Tag a release** with the exact version (for example, `v1.0.0-beta.3`). Only version tags publish releases. The workflow checks the downloads against `SHA256SUMS.txt`. Velopack builds a full package and can produce deltas once a previous feed exists.
 
 ## Credits
 
