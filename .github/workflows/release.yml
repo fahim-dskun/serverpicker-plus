@@ -1,6 +1,7 @@
 name: Package and release
 
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
     branches: [develop]
@@ -10,6 +11,7 @@ permissions:
 
 jobs:
   package:
+    if: github.event_name == 'push' || github.ref_type == 'tag'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -25,7 +27,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $project = 'ServerPickerX/ServerPickerX.csproj'
           $version = ([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version
-          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME.Substring(1) }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag does not match project version' }
           if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$') { throw 'Invalid version tag' }
           "VERSION=$version" >> $env:GITHUB_ENV
           # Avalonia locale dictionaries and Windows COM activation use runtime discovery.
@@ -95,6 +97,9 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: release-assets
@@ -107,4 +112,16 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "ServerPicker+ $GITHUB_REF_NAME" "${flags[@]}"
+          notes=../docs/RELEASE_NOTES_V1.0_BETA.md
+          title="ServerPicker+ $GITHUB_REF_NAME"
+          body=(--generate-notes)
+          if grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
+            title=$(head -1 "$notes" | sed 's/^# //')
+            tail -n +3 "$notes" > ../notes.md
+            body=(--notes-file ../notes.md)
+          fi
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$title" "${body[@]}" "${flags[@]}"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir ../verify
+          cmp SHA256SUMS.txt ../verify/SHA256SUMS.txt
+          (cd ../verify && sha256sum --check SHA256SUMS.txt)
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false "${flags[@]}"
