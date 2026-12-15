@@ -26,6 +26,7 @@ project.fragment.lock.json
 dist/
 [Pp]ublish/
 /assets/
+/docs/branding/release-banner.png
 *.zip
 *.tar.gz
 *Setup.exe

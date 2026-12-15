@@ -29,7 +29,7 @@ While the icons in `ServerPickerX/Assets/games/` are custom artwork rather than 
 - **Marathon** is a registered trademark of **Bungie, Inc.**
 - **THE FINALS** and **Embark** are trademarks and/or registered trademarks of **Embark Studios AB**.
 
-Repository, social, and release graphics under `docs/branding/` (`README-banner.png`, `social-preview.png`, `release-banner.png`) use exclusively original monochromatic **ServerPicker+** branding.
+Repository, social, and release graphics under `docs/branding/` (`README-banner.png`, `social-preview.png`, `release-banner.svg`) use exclusively original monochromatic **ServerPicker+** branding.
 
 ---
 

@@ -89,7 +89,7 @@ These assets are excluded from compiled binaries and live solely in `docs/brandi
 | :--- | :--- | :--- |
 | `README-banner.svg` / `.png` | `1600 x 600` | GitHub README top hero banner |
 | `social-preview.svg` / `.png` | `1280 x 640` | GitHub repository social preview (< 1 MB PNG) |
-| `release-banner.svg` / `.png` | `1920 x 1080` | Editable release card (`<text id="release-version">`) |
+| `release-banner.svg` | `1920 x 1080` | Editable release card (`<text id="release-version">`) |
 | `project-avatar.png` | `512 x 512` | Square maintainer/project avatar |
 
 ### Updating for Future Releases
@@ -99,7 +99,7 @@ To update the release graphic for a new version (e.g., `V1.1` or `v1.1.0`):
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/generate-brand-assets.ps1
    ```
-3. Visually inspect the rendered PNGs before tagging or publishing.
+3. Check the rendered PNGs before publishing. The release card PNG is a local export. Commit the SVG source.
 
 ---
 
