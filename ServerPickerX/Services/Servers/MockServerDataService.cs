@@ -110,7 +110,7 @@ namespace ServerPickerX.Services.Servers
             {
                 Name = code,
                 Description = desc,
-                Flag = $"/Assets/flags/{desc} ({code}).png",
+                Flag = ServerFlagResolver.ResolveFlagPath(code, desc),
                 Ping = reachable ? $"{latestRtt}ms" : string.Empty,
                 LastRttMs = reachable ? latestRtt : null,
                 PingHistory = rttHistory ?? [],

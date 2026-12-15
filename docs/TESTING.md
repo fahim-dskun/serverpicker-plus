@@ -1,10 +1,10 @@
 # ServerPicker+ Verification & Testing Summary
 
-## 1. Beta 3 release checks
+## 1. v1.0.0 release checks
 
 | Check | Command or workflow | Coverage |
 |---|---|---|
-| Desktop | `dotnet test ServerPickerX.Tests.slnx` | 104 tests, including rule restoration, invite forwarding and update checks |
+| Desktop | `dotnet test ServerPickerX.Tests.slnx` | 106 tests, including Datapacket/cluster flag resolution, rule restoration, invite forwarding, and update checks |
 | Party server | `node --test party-worker/room.test.mjs` | 3 room tests |
 | Live party | `dotnet test ServerPickerX.Tests.slnx -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_` | Two simulated desktop clients against the deployed Worker |
 | Packages | [Package and release](../.github/workflows/release.yml) | Release tests, Windows x64 installer, portable ZIP, update feed, full package, Linux x64 archive and checksums |

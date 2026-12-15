@@ -161,10 +161,10 @@ try {
         Render-SvgToPng $srcSvg $outLinuxPng $sz $sz
     }
 
-    Write-Output "Rendering documentation & release banners..."
+    Write-Output "Rendering documentation & installer branding..."
     Render-SvgToPng (Join-Path $docsBrandDir "README-banner.svg") (Join-Path $docsBrandDir "README-banner.png") 1600 600
     Render-SvgToPng (Join-Path $docsBrandDir "social-preview.svg") (Join-Path $docsBrandDir "social-preview.png") 1280 640
-    Render-SvgToPng (Join-Path $docsBrandDir "release-banner.svg") (Join-Path $docsBrandDir "release-banner.png") 1920 1080
+    Render-SvgToPng (Join-Path $docsBrandDir "installer-splash.svg") (Join-Path $docsBrandDir "installer-splash.png") 640 360
 
     Write-Output "ASSET_GENERATION_COMPLETE"
 }

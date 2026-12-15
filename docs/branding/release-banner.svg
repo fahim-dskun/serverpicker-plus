@@ -11,8 +11,8 @@
 
   <!-- Header Bar -->
   <text x="96" y="128" fill="#808080" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="2.5">SERVERPICKER+ / RELEASES</text>
-  <rect x="1552" y="88" width="272" height="52" rx="14" fill="#101010" stroke="#2D2D2D" stroke-width="2" />
-  <text x="1688" y="122" text-anchor="middle" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="1.6">BETA RELEASE</text>
+  <rect x="1520" y="88" width="304" height="52" rx="14" fill="#101010" stroke="#2D2D2D" stroke-width="2" />
+  <text x="1672" y="122" text-anchor="middle" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="1.6">STABLE RELEASE</text>
 
   <!-- Brand Symbol beside Title -->
   <g transform="translate(96,232) scale(0.1640625)">
@@ -28,8 +28,8 @@
   <text x="292" y="276" fill="#A3A3A3" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="34" font-weight="400">Now available</text>
   <text x="292" y="372" fill="#FFFFFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2">ServerPicker+</text>
   <!-- Editable Release Version Element -->
-  <text id="release-version" x="96" y="486" fill="#D4D4D4" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="60" font-weight="500">V1.0 Beta 3 (v1.0.0-beta.3)</text>
-  <text x="96" y="556" fill="#8C8C8C" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="32" font-weight="400">Share your server list with up to 11 friends.</text>
+  <text id="release-version" x="96" y="486" fill="#D4D4D4" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="60" font-weight="500">v1.0.0</text>
+  <text x="96" y="556" fill="#8C8C8C" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="32" font-weight="400">Your game. Your servers. Your choice.</text>
 
   <!-- 4 Feature Highlight Pills -->
   <rect x="96" y="640" width="844" height="96" rx="14" fill="#0B0B0B" stroke="#242424" stroke-width="2" />

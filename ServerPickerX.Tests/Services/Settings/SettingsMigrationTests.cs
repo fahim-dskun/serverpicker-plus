@@ -55,6 +55,8 @@ namespace ServerPickerX.Tests.Services.Settings
             Assert.Equal(0.30, settings.audio_volume, 2);
             Assert.Equal("OledBlack", settings.appearance_theme);
             Assert.False(settings.has_seen_tutorial);
+            Assert.Null(settings.include_beta_updates);
+            Assert.False(settings.AllowPrereleases);
         }
 
         [Fact]

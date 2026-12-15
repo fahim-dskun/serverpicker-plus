@@ -57,7 +57,7 @@ jobs:
           } else {
             Write-Host 'Building a full package without a previous update feed.'
           }
-          vpk pack -u ServerPickerPlus -v $env:VERSION -p publish/win-x64 --runtime win-x64 --mainExe ServerPickerPlus.exe --icon ServerPickerX/Assets/branding/app-icon.ico
+          vpk pack -u ServerPickerPlus -v $env:VERSION -p publish/win-x64 --runtime win-x64 --mainExe ServerPickerPlus.exe --packTitle "ServerPicker+" --packAuthors "fahim-dskun" --icon ServerPickerX/Assets/branding/app-icon.ico --splashImage docs/branding/installer-splash.png --splashProgressColor "#E5E5E5"
           New-Item -ItemType Directory -Path assets | Out-Null
           Copy-Item Releases/*Setup.exe, Releases/releases.win.json, Releases/*.zip -Destination assets
           Get-ChildItem Releases/*.nupkg | Where-Object Name -Like "*-$env:VERSION-*" | Copy-Item -Destination assets
@@ -111,11 +111,19 @@ jobs:
           cd assets
           sha256sum --check SHA256SUMS.txt
           flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          notes=../docs/RELEASE_NOTES_V1.0_BETA.md
+          edit_flags=(--draft=false)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            flags+=(--prerelease)
+          else
+            edit_flags+=(--latest)
+          fi
+          notes=../docs/RELEASE_NOTES_V1.0.md
+          if [[ ! -f "$notes" ]] || ! grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
+            notes=../docs/RELEASE_NOTES_V1.0_BETA.md
+          fi
           title="ServerPicker+ $GITHUB_REF_NAME"
           body=(--generate-notes)
-          if grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
+          if [[ -f "$notes" ]] && grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
             title=$(head -1 "$notes" | sed 's/^# //')
             tail -n +3 "$notes" > ../notes.md
             body=(--notes-file ../notes.md)
@@ -124,4 +132,4 @@ jobs:
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir ../verify
           cmp SHA256SUMS.txt ../verify/SHA256SUMS.txt
           (cd ../verify && sha256sum --check SHA256SUMS.txt)
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false "${flags[@]}"
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${edit_flags[@]}" "${flags[@]}"

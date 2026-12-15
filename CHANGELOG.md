@@ -4,6 +4,17 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
+## [1.0.0] - 2026-12-14 (`ServerPicker+ v1.0`)
+
+### Added
+
+- Resolved country flags for Datapacket relays (`dfra`, `dfjr`, `dlhr`, `dvie`) and added fallback resolution (`ServerFlagResolver`) across all server definitions and cluster keywords.
+- Added a custom `640x360` OLED splash screen (`docs/branding/installer-splash.png`), `#E5E5E5` progress bar color, and full `vpk pack` title/author metadata for the Windows installer.
+
+### Changed
+
+- Graduated ServerPicker+ out of beta to stable `1.0.0` (`v1.0.0`), with stable builds opting out of prerelease update feeds by default while keeping the **Include Beta Updates** toggle available.
+
 ## [1.0.0-beta.3] - 2026-12-14 (`ServerPicker+ V1.0 Beta 3`)
 
 ### Added

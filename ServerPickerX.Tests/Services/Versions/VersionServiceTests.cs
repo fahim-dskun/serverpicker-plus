@@ -142,61 +142,73 @@ namespace ServerPickerX.Tests.Services.Versions
         }
 
         [Fact]
-        public async Task CheckForUpdatesAsync_NewerBetaOrStableRelease_ReturnsUpdateAvailable()
+        public async Task CheckForUpdatesAsync_NewerStableRelease_ReturnsUpdateAvailable()
         {
             var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.4\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.4\"}]", Encoding.UTF8, "application/json")
+                Content = new StringContent("[{\"tag_name\":\"v1.1.0\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.1.0\"}]", Encoding.UTF8, "application/json")
             });
             VersionService service = CreateService(handler, out _);
 
-            VersionCheckResult betaResult = await service.CheckForUpdatesAsync(isManual: true);
+            VersionCheckResult stableResult = await service.CheckForUpdatesAsync(isManual: true);
+            Assert.Equal("1.0.0", stableResult.CurrentVersion);
+            Assert.Equal(VersionCheckStatus.UpdateAvailable, stableResult.Status);
+            Assert.Equal("1.1.0", stableResult.LatestVersion);
+        }
 
-            Assert.Equal("1.0.0-beta.3", betaResult.CurrentVersion);
-            Assert.Equal(VersionCheckStatus.UpdateAvailable, betaResult.Status);
-            Assert.Equal("1.0.0-beta.4", betaResult.LatestVersion);
-
-            var stableHandler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        [Fact]
+        public async Task CheckForUpdatesAsync_SameStableRelease_ReturnsUpToDate()
+        {
+            var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("[{\"tag_name\":\"v1.0.0\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0\"}]", Encoding.UTF8, "application/json")
             });
-            VersionService stableService = CreateService(stableHandler, out _);
+            VersionService service = CreateService(handler, out _);
 
-            VersionCheckResult stableResult = await stableService.CheckForUpdatesAsync(isManual: true);
-            Assert.Equal("1.0.0-beta.3", stableResult.CurrentVersion);
-            Assert.Equal(VersionCheckStatus.UpdateAvailable, stableResult.Status);
+            VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
+
+            Assert.Equal("1.0.0", result.CurrentVersion);
+            Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
+            Assert.Equal("1.0.0", result.LatestVersion);
+        }
+
+        [Fact]
+        public async Task CheckForUpdatesAsync_PrereleaseSkippedWhenOptedOut_AndOfferedWhenOptedIn()
+        {
+            const string payload = "[{\"tag_name\":\"v1.1.0-beta.1\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.1.0-beta.1\"},{\"tag_name\":\"v1.0.0\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0\"}]";
+            var stableOnlyService = CreateService(
+                new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                }),
+                out _);
+
+            VersionCheckResult stableResult = await stableOnlyService.CheckForUpdatesAsync(isManual: true);
+            Assert.Equal("1.0.0", stableResult.CurrentVersion);
+            Assert.Equal(VersionCheckStatus.UpToDate, stableResult.Status);
             Assert.Equal("1.0.0", stableResult.LatestVersion);
-        }
 
-        [Fact]
-        public async Task CheckForUpdatesAsync_SameBetaRelease_ReturnsUpToDate()
-        {
-            var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            var logger = new Mock<ILoggerService>();
+            var msgBox = new Mock<IMessageBoxService>();
+            var loc = new Mock<ILocalizationService>();
+            var betaSettings = new JsonSetting(Path.Combine(Path.GetTempPath(), $"spplus-ver-beta-{Guid.NewGuid():N}.json"))
             {
-                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.3\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0-beta.3\"}]", Encoding.UTF8, "application/json")
-            });
-            VersionService service = CreateService(handler, out _);
+                version_check_on_startup = true,
+                include_beta_updates = true
+            };
+            var betaService = new VersionService(
+                logger.Object,
+                msgBox.Object,
+                loc.Object,
+                new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                })),
+                betaSettings);
 
-            VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
-
-            Assert.Equal("1.0.0-beta.3", result.CurrentVersion);
-            Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
-            Assert.Equal("1.0.0-beta.3", result.LatestVersion);
-        }
-
-        [Fact]
-        public async Task CheckForUpdatesAsync_OlderPrerelease_DoesNotDowngradeBeta()
-        {
-            var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("[{\"tag_name\":\"v1.0.0-beta.2\",\"prerelease\":true}]", Encoding.UTF8, "application/json")
-            });
-            VersionService service = CreateService(handler, out _);
-
-            VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
-
-            Assert.Equal("1.0.0-beta.3", result.CurrentVersion);
-            Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
+            VersionCheckResult betaResult = await betaService.CheckForUpdatesAsync(isManual: true);
+            Assert.Equal(VersionCheckStatus.UpdateAvailable, betaResult.Status);
+            Assert.Equal("1.1.0-beta.1", betaResult.LatestVersion);
         }
     }
 }

@@ -80,7 +80,7 @@ namespace ServerPickerX.Services.Servers
 
                 var serverModel = new ServerModel
                 {
-                    Flag = "/Assets/flags/" + serverDescription + $" ({server.Key}).png",
+                    Flag = ServerFlagResolver.ResolveFlagPath(server.Key, serverDescription),
                     Name = server.Key,
                     Description = serverDescription,
                 };
@@ -104,7 +104,9 @@ namespace ServerPickerX.Services.Servers
 
                     if (string.IsNullOrEmpty(clusteredServer.Description))
                     {
-                        clusteredServer.Flag = serverModel.Flag;
+                        clusteredServer.Flag = !string.IsNullOrEmpty(serverModel.Flag)
+                            ? serverModel.Flag
+                            : ServerFlagResolver.ResolveClusterFlagPath(clusterName);
                         clusteredServer.Name = "cluster";
                         clusteredServer.Description = clusterName;
 
