@@ -28,8 +28,9 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = $env:GITHUB_REF_NAME.Substring(1) }
           if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$') { throw 'Invalid version tag' }
           "VERSION=$version" >> $env:GITHUB_ENV
+          # Avalonia locale dictionaries and Windows COM activation use runtime discovery.
           foreach ($rid in 'win-x64','linux-x64') {
-            dotnet publish $project -c Release -r $rid --self-contained true -o "publish/$rid" "-p:Version=$version" "-p:InformationalVersion=$version" -p:DebugType=None
+            dotnet publish $project -c Release -r $rid --self-contained true -o "publish/$rid" "-p:Version=$version" "-p:InformationalVersion=$version" -p:DebugType=None -p:PublishTrimmed=false
           }
           Copy-Item RunServerPickerPlus.sh publish/linux-x64/
       - name: Build installer, portable zip and update feed
@@ -54,7 +55,7 @@ jobs:
           } else {
             Write-Host 'Building a full package without a previous update feed.'
           }
-          vpk pack -u ServerPickerPlus -v $env:VERSION -p publish/win-x64 --mainExe ServerPickerPlus.exe --icon ServerPickerX/Assets/branding/app-icon.ico
+          vpk pack -u ServerPickerPlus -v $env:VERSION -p publish/win-x64 --runtime win-x64 --mainExe ServerPickerPlus.exe --icon ServerPickerX/Assets/branding/app-icon.ico
           New-Item -ItemType Directory -Path assets | Out-Null
           Copy-Item Releases/*Setup.exe, Releases/releases.win.json, Releases/*.zip -Destination assets
           Get-ChildItem Releases/*.nupkg | Where-Object Name -Like "*-$env:VERSION-*" | Copy-Item -Destination assets
