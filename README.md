@@ -6,7 +6,7 @@
   <br />
 
   <a href="https://github.com/fahim-dskun/serverpicker-plus/releases">
-    <strong>Download ServerPicker+ v1.0 Beta 2 for Windows &amp; Linux (Experimental)</strong>
+    <strong>Download ServerPicker+ for Windows &amp; Linux (Experimental)</strong>
   </a>
 
   <br />
@@ -57,7 +57,7 @@ These screenshots were taken in ServerPicker+'s preview mode, which uses simulat
 ## Why use ServerPicker+
 
 ### Finding a middle ground with friends
-If you're on the US West Coast and your friend is on the East Coast (or in another country), matchmaking often gives one of you 20 ms ping and the other 100+ ms. Blocking the extremes on each side and leaving a central region open (such as Chicago for North America, or Frankfurt/Vienna in Europe) pushes matchmaking toward a fairer middle ground. ServerPicker+ does not measure your friends' ping or pick a midpoint automatically; each player controls the regions reachable from their own machine.
+If you're on the US West Coast and your friend is on the East Coast (or in another country), matchmaking often gives one of you 20 ms ping and the other 100+ ms. Blocking the extremes on each side and leaving a central region open (such as Chicago for North America, or Frankfurt/Vienna in Europe) pushes matchmaking toward a fairer middle ground. You still choose the regions yourself. Use Party to share the selection with friends.
 
 ### Skipping bad routes and saving presets
 You can check latency and packet loss to each relay cluster, block regions with bad routing, and save separate presets for solo queues, different friend groups, or different games.
@@ -99,8 +99,8 @@ ServerPicker+ keeps the core idea of [Server Picker X](https://github.com/FN-FAL
 ### Windows (10 / 11, 64-bit)
 
 1. Open the [Releases page](https://github.com/fahim-dskun/serverpicker-plus/releases).
-2. Download `ServerPickerPlus-v1.0.0-beta.2-win-x64.zip` (and optionally verify it against `SHA256SUMS.txt`).
-3. Extract the entire folder somewhere permanent, such as `Documents\ServerPickerPlus\`. Keep `ServerPickerPlus.exe`, the `.dll` files (`av_libglesv2.dll`, `libHarfBuzzSharp.dll`, `libSkiaSharp.dll`), and `ServerDefinitions.json` together in the same folder.
+2. Use the Windows `Setup.exe` for automatic updates when available. For a portable installation or older releases, download the Windows ZIP and verify it against `SHA256SUMS.txt`.
+3. For the ZIP, extract the entire folder somewhere permanent, such as `Documents\ServerPickerPlus\`. Keep `ServerPickerPlus.exe`, the `.dll` files (`av_libglesv2.dll`, `libHarfBuzzSharp.dll`, `libSkiaSharp.dll`), and `ServerDefinitions.json` together in the same folder.
 4. Run `ServerPickerPlus.exe` and approve the UAC prompt so it can add and remove its own Windows Firewall rules.
    > **SmartScreen notice:** Because this is an unsigned open-source build without a paid code-signing certificate, Windows SmartScreen may show an "Unknown publisher" warning on first run. Only proceed if you downloaded directly from `fahim-dskun/serverpicker-plus` and verified `SHA256SUMS.txt`.
 
@@ -109,8 +109,8 @@ ServerPicker+ keeps the core idea of [Server Picker X](https://github.com/FN-FAL
 > I primarily use Windows, so I haven't been able to test the Linux build across different distributions and desktop environments. Linux support is experimental. If you run into issues on Linux, please open an issue or pull request.
 
 1. Open the [Releases page](https://github.com/fahim-dskun/serverpicker-plus/releases).
-2. Download `ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`.
-3. Extract the archive (`tar -xzf ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz`), keeping `ServerPickerPlus`, `libHarfBuzzSharp.so`, `libSkiaSharp.so`, `ServerDefinitions.json`, and `RunServerPickerPlus.sh` together.
+2. Download the latest `linux-x64.tar.gz` asset.
+3. Extract the archive (`tar -xzf ServerPickerPlus-v*-linux-x64.tar.gz` in a directory containing one archive), keeping `ServerPickerPlus`, `libHarfBuzzSharp.so`, `libSkiaSharp.so`, `ServerDefinitions.json`, and `RunServerPickerPlus.sh` together.
 4. Make the launcher script executable and run it:
    ```bash
    chmod +x RunServerPickerPlus.sh
@@ -134,6 +134,40 @@ ServerPicker+ keeps the core idea of [Server Picker X](https://github.com/FN-FAL
    - Right-click a server and choose **Only use this server (block others)** to keep a single region open.
    - Select 2 or 3 preferred servers, click **+ Save as Preset**, leave **Selected servers are ALLOWED** checked, and click **Save & Apply**.
    - Click **Unblock All (This Game)** or pick **Unblock and Exit** on close to return to normal.
+
+## Playing with a party
+
+Pick a game and open **Party** in the sidebar. Check your display name before connecting. It starts with your OS username and other players can see it. Choose **Create Party** and share the code or invite link privately. Anyone with the code can join until all 12 spots are taken.
+
+- Paste a code like `ABC-234` or a link like `serverpickerplus://join/ABC234`. Clicking a link opens the Party panel in the running app or starts it. Choose **Join Party** to let the host change your ServerPicker+ rules.
+- The host's applied blocks sync when you join. Checking rows alone changes nothing. Block, unblock, use a single server or apply a preset to share the resulting selection. Each player resolves the relay IDs locally.
+- **Pause Sync** keeps you in the room and lets you edit local rules. **Resume Sync** applies the latest selection. The host can choose **Make Host** and confirm. When the host leaves, the longest-connected remaining player takes over. A lost connection gives the host 15 seconds to reconnect.
+- Leaving, disconnecting permanently or exiting cleanly restores your pre-party rules. This also undoes edits made while paused. Minimizing to the tray keeps the session active. The snapshot lives in memory. After a crash, check **Settings > Recovery** for leftover rules.
+
+The Windows app registers links for your account on startup. On Linux, launch the script once in your desktop session with `xdg-mime` available. If the browser or chat app blocks custom links, paste the code in **Party**.
+
+### Running your own party server
+
+The default is `wss://serverpicker-party.fahimzzmn93.workers.dev`. Everyone in a self-hosted party must use the same trusted address under **Settings > General > Party server**. Clear that field to restore the default.
+
+With Node 24 and npm, run these commands from the repository root.
+
+```sh
+cd party-worker
+npm install
+npm test
+npx wrangler login
+npm run deploy
+npm run smoke -- wss://serverpicker-party.YOUR-SUBDOMAIN.workers.dev
+```
+
+Wrangler creates the SQLite-backed PartyRoom binding. For a local test, run `npm run dev` and then `npm run smoke` in a second terminal in the same directory. Use `ws://127.0.0.1:8787` in both clients. Plain WebSockets are limited to loopback.
+
+### Updates
+
+On releases with a Windows installer, run **Setup.exe** once, even if you used the old ZIP. Launch the installed app normally and approve the firewall prompt. Choose **Download & Restart** when an update appears. The elevated window closes and the original desktop process handles the installation. Portable Windows and Linux users get **Open Releases** and replace their files manually. Keep using `RunServerPickerPlus.sh` on Linux.
+
+**Settings > General** shows your version, a manual check, startup checks and **Include Beta Updates**. Beta builds include prereleases by default. Stable builds skip them unless you opt in.
 
 ## Frequently asked questions
 
@@ -162,10 +196,10 @@ At startup, ServerPicker+ checks for older `server_picker_x_*` rules and lets yo
 No. It is an independent community tool with no affiliation with Valve, Bungie, Embark Studios, or anti-cheat providers.
 
 **Is Linux supported?**
-Linux support is experimental via `ServerPickerPlus-v1.0.0-beta.2-linux-x64.tar.gz` and `./RunServerPickerPlus.sh` for 64-bit desktops with `iptables`. Feedback and PRs from Linux users are welcome.
+Linux support is experimental via the `linux-x64.tar.gz` archive and `./RunServerPickerPlus.sh` for 64-bit desktops with `iptables`. Feedback and PRs from Linux users are welcome.
 
 **How do I report a bug?**
-Open an issue on the [Issues page](https://github.com/fahim-dskun/serverpicker-plus/issues) with your OS, ServerPicker+ version (`1.0.0-beta.2`), steps to reproduce, and relevant non-sensitive lines from **Settings -> About -> Open Log Directory** (`logs\server_picker_plus_log.txt`).
+Open an issue on the [Issues page](https://github.com/fahim-dskun/serverpicker-plus/issues) with your OS, ServerPicker+ version from Settings, steps to reproduce, and relevant non-sensitive lines from **Settings -> About -> Open Log Directory** (`logs\server_picker_plus_log.txt`).
 
 ## Troubleshooting
 
@@ -214,6 +248,10 @@ dotnet publish ServerPickerX.slnx -c Release -r linux-x64
 Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/publish/`.
 
 </details>
+
+## Release builds
+
+Pushes to `develop` test both desktop clients against the deployed Worker and build Windows and Linux packages without publishing them. A version tag such as `v1.0.0-beta.3` runs the release workflow with the tag version. The first Velopack release builds a full package. Later releases download the previous feed to produce deltas when available. Only the publishing job requests write access. It verifies `SHA256SUMS.txt` before creating the GitHub Release.
 
 ## Credits
 

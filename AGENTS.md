@@ -90,6 +90,15 @@ dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.P
 - [ ] Code passes linting (`dotnet format ServerPickerX.slnx --verify-no-changes`).
 - [ ] Publish output contains an executable and other dependencies.
 
+## Party and update checks
+
+- Keep the party view in the main shell. Publish verified firewall state after an applied action. Never publish row selections, IPs, credentials or commands. ServerDefinitions.json defines games and filters. Validate each relay against the local SDR data for that game before changing anything.
+- Keep the snapshot local. Restore only verified ServerPicker+ rules on leave, disconnect and clean exit. Minimizing to the tray keeps the party alive. Keep external invites behind the Join Party button and pass only a validated code over the per-user activation pipe.
+- Use Node 24 for `node --test party-worker/room.test.mjs`. From party-worker, run `npm install`, then `npm run dev` and `npm run smoke` in separate terminals. For an authorized deployment, verify the account with `npx wrangler whoami`, run `npm run deploy` and test the returned WSS URL. Keep the SQLite migration history and hibernation attachments compatible with live rooms.
+- Run `dotnet test ServerPickerX.Tests.slnx -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_` for a two-client check against the deployed Worker. It uses simulated firewalls. The regular tests need no external service.
+- Velopack must run before Avalonia. Keep the per-user updater in the unelevated launcher. The elevated window returns its update choice on exit. Portable and Linux builds open GitHub Releases. The release workflow reads the vpk tool version from the app's Velopack reference.
+- Work on `develop`. Review the packaging run and checksums before merging. Leave the merge and version tag to the maintainer. Only a version tag publishes assets.
+
 ## Other Instructions
 - If you are unsure how to do something, use `gh_grep` tools to search code examples from GitHub or use `context7` tools to search for project/code documentations
 - To prevent reasoning loops, follow these strict rules:
