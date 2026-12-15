@@ -41,6 +41,29 @@ internal sealed class PartyFirewall(ISystemFirewallService firewall)
             .Select(s => s.Name).Distinct().Order().ToArray();
     }
 
+    // A promoted member can have individual rules even while viewing grouped rows.
+    public async Task<FirewallOperationResult> UnblockAsync(ServerDefinition definition, ServerData catalog,
+        IReadOnlyList<ServerModel> targets)
+    {
+        try
+        {
+            var addresses = targets.SelectMany(s => s.RelayModels).Select(r => r.IPv4).ToHashSet();
+            var remove = catalog.UnclusteredServers.Where(s => targets.Contains(s) ||
+                s.RelayModels.Any(r => addresses.Contains(r.IPv4))).Select(s => s.Name);
+            var current = await ReadBlockedAsync(definition.Id, catalog);
+            var remaining = current.Except(remove).ToArray();
+            await ApplyAsync(new PartyState(1, definition.Id, remaining), definition, catalog);
+            return new FirewallOperationResult
+            {
+                Succeeded = true, AttemptedCount = targets.Count, SucceededCount = targets.Count
+            };
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            return new FirewallOperationResult { AttemptedCount = targets.Count, ErrorMessage = ex.Message };
+        }
+    }
+
     public static bool IsKnown(PartyState state, ServerDefinition? definition, ServerData catalog) =>
         definition?.Id == state.GameId && catalog.UnclusteredServers.Count > 0 &&
         state.BlockedClusterIds.All(id => PartyProtocol.ValidId(id) && catalog.UnclusteredServers.Any(s => s.Name == id));

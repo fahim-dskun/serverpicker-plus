@@ -986,7 +986,9 @@ namespace ServerPickerX.ViewModels
             RecordActivity("Game", $"Switched active view to {game.DisplayName}.", ToastSeverity.Info);
 
             await LoadServersForCurrentGameAsync(ct);
+            if (ct.IsCancellationRequested) return;
             LoadPresetsForCurrentGame();
+            if (PartyHost && CanEditRules) await PublishPartyAsync();
 
             // Strictly startup-only preset restoration; mid-session game switches never mutate firewall rules
             if (allowStartupPresetRestore && !IsLoadingServers && AllServers.Count > 0)
@@ -1678,8 +1680,7 @@ namespace ServerPickerX.ViewModels
             }
             finally
             {
-                IsBusyOperation = false;
-                await PublishPartyAsync();
+                await FinishFirewallOperationAsync();
             }
         }
 
@@ -1703,10 +1704,7 @@ namespace ServerPickerX.ViewModels
             IsBusyOperation = true;
             try
             {
-                FirewallOperationResult result = await _firewallService.UnblockServersAsync(
-                    SelectedGame.Id,
-                    SelectedGame.GameMode,
-                    selected);
+                FirewallOperationResult result = await UnblockDashboardAsync(selected);
 
                 await RefreshServerFirewallStatesAsync();
                 if (result.Succeeded)
@@ -1729,8 +1727,7 @@ namespace ServerPickerX.ViewModels
             }
             finally
             {
-                IsBusyOperation = false;
-                await PublishPartyAsync();
+                await FinishFirewallOperationAsync();
             }
         }
 
@@ -1759,10 +1756,7 @@ namespace ServerPickerX.ViewModels
             IsBusyOperation = true;
             try
             {
-                FirewallOperationResult result = await _firewallService.UnblockServersAsync(
-                    SelectedGame.Id,
-                    SelectedGame.GameMode,
-                    AllServers.ToList());
+                FirewallOperationResult result = await UnblockDashboardAsync(AllServers.ToList());
 
                 await RefreshServerFirewallStatesAsync();
 
@@ -1787,8 +1781,7 @@ namespace ServerPickerX.ViewModels
             }
             finally
             {
-                IsBusyOperation = false;
-                await PublishPartyAsync();
+                await FinishFirewallOperationAsync();
             }
         }
 
@@ -1812,10 +1805,7 @@ namespace ServerPickerX.ViewModels
 
             try
             {
-                FirewallOperationResult unblockResult = await _firewallService.UnblockServersAsync(
-                    SelectedGame.Id,
-                    SelectedGame.GameMode,
-                    [target]);
+                FirewallOperationResult unblockResult = await UnblockDashboardAsync([target]);
 
                 FirewallOperationResult? blockOthersResult = othersToBlock.Count > 0
                     ? await _firewallService.BlockServersAsync(SelectedGame.Id, SelectedGame.GameMode, othersToBlock)
@@ -1850,8 +1840,7 @@ namespace ServerPickerX.ViewModels
             }
             finally
             {
-                IsBusyOperation = false;
-                await PublishPartyAsync();
+                await FinishFirewallOperationAsync();
             }
         }
 
@@ -1887,10 +1876,7 @@ namespace ServerPickerX.ViewModels
             target.FirewallState = ServerFirewallState.OperationInProgress;
             try
             {
-                FirewallOperationResult result = await _firewallService.UnblockServersAsync(
-                    SelectedGame.Id,
-                    SelectedGame.GameMode,
-                    [target]);
+                FirewallOperationResult result = await UnblockDashboardAsync([target]);
 
                 await RefreshServerFirewallStatesAsync();
                 if (result.Succeeded)
@@ -1912,8 +1898,7 @@ namespace ServerPickerX.ViewModels
             }
             finally
             {
-                IsBusyOperation = false;
-                await PublishPartyAsync();
+                await FinishFirewallOperationAsync();
             }
         }
 
@@ -2233,10 +2218,7 @@ namespace ServerPickerX.ViewModels
                     PopulateServerListFromActiveService();
                 }
 
-                FirewallOperationResult unblockResult = await _firewallService.UnblockServersAsync(
-                    SelectedGame.Id,
-                    SelectedGame.GameMode,
-                    AllServers.ToList());
+                FirewallOperationResult unblockResult = await UnblockDashboardAsync(AllServers.ToList());
 
                 var blockedKeys = (preset.BlockedServerKeys ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 List<ServerModel> toBlock = AllServers.Where(s => blockedKeys.Contains(GetServerKey(s))).ToList();
@@ -2273,8 +2255,7 @@ namespace ServerPickerX.ViewModels
             }
             finally
             {
-                IsBusyOperation = false;
-                await PublishPartyAsync();
+                await FinishFirewallOperationAsync();
             }
         }
 

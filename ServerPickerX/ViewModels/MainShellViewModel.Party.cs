@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -284,6 +285,22 @@ public partial class MainShellViewModel
             UpdateRuleAccess();
             _syncGate.Release();
         }
+    }
+
+    private Task<FirewallOperationResult> UnblockDashboardAsync(IReadOnlyList<ServerModel> targets)
+    {
+        var game = SelectedGame!;
+        if (PartyActive && _partyRules != null && _activeServerDataService != null &&
+            _definitionProvider.GetServerDefinitionById(game.Id) is { } definition)
+            return _partyRules.UnblockAsync(definition, _activeServerDataService.GetServerData(), targets);
+
+        return _firewallService.UnblockServersAsync(game.Id, game.GameMode, targets);
+    }
+
+    private async Task FinishFirewallOperationAsync()
+    {
+        try { await PublishPartyAsync(); }
+        finally { IsBusyOperation = false; }
     }
 
     private async Task PublishPartyAsync()

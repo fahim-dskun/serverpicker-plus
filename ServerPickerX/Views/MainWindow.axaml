@@ -177,7 +177,7 @@
                                             Command="{Binding NavigateToSectionCommand}"
                                             CommandParameter="{x:Static vm:ShellSection.Party}">
                                         <StackPanel Orientation="Horizontal" Spacing="9">
-                                            <PathIcon Data="{StaticResource IconServers}" Width="14" Height="14" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                                            <PathIcon Data="{StaticResource IconParty}" Width="14" Height="14" Foreground="{DynamicResource OledTextSecondaryBrush}" />
                                             <TextBlock Text="Party" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>

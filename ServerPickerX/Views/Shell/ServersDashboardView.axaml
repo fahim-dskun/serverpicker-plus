@@ -20,14 +20,14 @@
     <DockPanel>
         <Border DockPanel.Dock="Top" IsVisible="{Binding PartyActive}" Background="{DynamicResource OledCardBrush}"
                 Padding="16,8" ToolTip.Tip="The host controls synced rules. Pause sync or leave to edit your own.">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding PartySummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+            <WrapPanel>
+                <TextBlock Text="{Binding PartySummary}" MaxWidth="350" Margin="0,4,14,4" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
                     <Button Classes="oled-btn" Content="Copy Invite Link" Command="{Binding CopyInviteCommand}" />
                     <Button Classes="oled-btn" IsVisible="{Binding !PartyHost}" Content="{Binding PauseLabel}" Command="{Binding TogglePartyPauseCommand}" />
                     <Button Classes="oled-btn" Content="Leave Party" Command="{Binding LeavePartyCommand}" />
                 </StackPanel>
-            </Grid>
+            </WrapPanel>
         </Border>
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <!-- Game Header & Explicit Non-Overlapping Counts -->

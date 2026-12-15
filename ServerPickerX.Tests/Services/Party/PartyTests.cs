@@ -103,6 +103,21 @@ public class PartyTests
     }
 
     [Fact]
+    public async Task NewHostCanUnblockAGroupAfterReceivingIndividualRules()
+    {
+        var definition = _definitions.GetServerDefinitionById("cs2")!;
+        var data = new MockServerDataService(definition).GetServerData();
+        var mirror = new PartyFirewall(new MockFirewallService());
+        await mirror.CaptureAsync();
+        await mirror.ApplyAsync(new(1, "cs2", ["lax", "fra", "ams"]), definition, data);
+        var group = new ServerModel { Name = "cluster", Description = "Europe" };
+        group.RelayModels.AddRange(data.UnclusteredServers.Where(s => s.Name is "fra" or "ams")
+            .SelectMany(s => s.RelayModels));
+        Assert.True((await mirror.UnblockAsync(definition, data, [group])).Succeeded);
+        Assert.Equal(["lax"], await mirror.ReadBlockedAsync("cs2", data));
+    }
+
+    [Fact]
     public void TransferAndFailoverClearPauseAndPreventEchoes()
     {
         var session = new PartySession { Id = "next", Paused = true };
