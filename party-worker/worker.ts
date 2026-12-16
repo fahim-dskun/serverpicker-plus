@@ -7,6 +7,7 @@ type Member = {
     expires: number;
     displayName?: string;
     syncPaused: boolean;
+    report?: { round: number; at: number; pings: Record<string, number | null> };
 };
 
 type Selection = {
@@ -22,10 +23,14 @@ type Room = {
     hostId: string;
     grace?: Member;
     state?: Selection;
+    clusters?: string[];
+    round?: number;
+    lastRequest?: number;
 };
 
 const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const validId = (id: unknown) => typeof id === "string" && /^[a-z][a-z0-9_-]{0,47}$/.test(id);
+const validCluster = (id: unknown) => validId(id) && (id as string).length <= 12 && id !== "constructor";
 const reject = (status: number, error: string) => Response.json({ error }, { status });
 
 export default {
@@ -76,6 +81,7 @@ export class PartyRoom extends DurableObject {
         };
         if (resume) delete this.room.grace;
         delete member.displayName;
+        delete member.report;
         member.expires = Date.now() + 10_000;
         this.ctx.acceptWebSocket(ws);
         this.peers.set(ws, member);
@@ -95,13 +101,18 @@ export class PartyRoom extends DurableObject {
         if (!msg || typeof msg.type !== "string") return error("Invalid message");
         if (!member.displayName) {
             if (msg.type !== "join" || typeof msg.displayName !== "string" ||
-                !msg.displayName.trim() || msg.displayName.length > 32 || /[\x00-\x1f\x7f]/.test(msg.displayName) ||
+                !msg.displayName.trim() || msg.displayName.trim().length > 32 || /[\x00-\x1f\x7f]/.test(msg.displayName) ||
                 typeof msg.appVersion !== "string" || msg.appVersion.length > 64)
                 return this.drop(ws, true);
             member.displayName = msg.displayName.trim();
             this.send(ws, { type: "joined", id: member.id, hostToken: member.token, code: room.code });
             this.roster();
-            if (room.state) this.send(ws, room.state);
+            if (room.state) {
+                this.send(ws, room.state);
+                this.send(ws, this.snapshot());
+                this.refresh();
+                this.save();
+            }
         } else if (msg.type === "leave") {
             return this.drop(ws, true);
         } else if (msg.type === "ping") {
@@ -109,8 +120,48 @@ export class PartyRoom extends DurableObject {
         } else if (msg.type === "pause_status" && typeof msg.syncPaused === "boolean" && room.hostId !== member.id) {
             member.syncPaused = msg.syncPaused;
             this.roster();
+        } else if (msg.type === "refresh_pings") {
+            if (!room.state || Object.keys(msg).length !== 1) return error("Invalid refresh");
+            if (room.lastRequest !== undefined && Date.now() - room.lastRequest < 7000)
+                return error("Wait a few seconds before refreshing pings again.");
+            room.lastRequest = Date.now();
+            this.refresh();
+            this.save();
+        } else if (msg.type === "ping_update") {
+            if (!room.state || msg.gameId !== room.state.gameId ||
+                (msg.round !== undefined && msg.round !== room.round) ||
+                !msg.pings || typeof msg.pings !== "object" || Array.isArray(msg.pings) ||
+                data.length > 4096 || Object.keys(msg.pings).length > 96)
+                return error("Invalid ping report");
+            if (member.report && member.report.round === room.round && Date.now() - member.report.at < 1000)
+                return error("Too many reports");
+            const pings: Record<string, number | null> = Object.create(null);
+            for (const [id, ms] of Object.entries(msg.pings)) {
+                if (!validCluster(id) || (room.clusters && !room.clusters.includes(id))) continue;
+                if (ms === null || (typeof ms === "number" && Number.isInteger(ms) && ms >= 0 && ms <= 5000))
+                    pings[id] = ms;
+            }
+            // Keep each hibernation attachment under 2 KiB, including the member and token.
+            if (JSON.stringify(pings).length > 1400) return error("Ping report too large");
+            member.report = { round: room.round ?? 0, at: Date.now(), pings };
+            this.broadcast(this.snapshot());
         } else if (room.hostId !== member.id) {
             return error("Only the host can do that");
+        } else if (msg.type === "kick" || msg.type === "kick_all") {
+            const all = msg.type === "kick_all";
+            if (Object.keys(msg).length !== (all ? 1 : 2) ||
+                (!all && (typeof msg.targetMemberId !== "string" || msg.targetMemberId === room.hostId)))
+                return error("Invalid kick target");
+            const targets = [...this.peers].filter(([, m]) =>
+                m.displayName && m.id !== room.hostId && (all || m.id === msg.targetMemberId));
+            if (!targets.length) return error("Member has left");
+            for (const [peer] of targets) {
+                this.peers.delete(peer);
+                peer.serializeAttachment(null);
+                if (peer.readyState < 2) peer.close(4003, "Kicked by host");
+            }
+            this.roster();
+            this.broadcast(this.snapshot());
         } else if (msg.type === "transfer_host") {
             const next = [...this.peers.values()].find(m => m.displayName && m.id === msg.targetMemberId);
             if (!next) return error("Member has left");
@@ -121,12 +172,19 @@ export class PartyRoom extends DurableObject {
             if (!validId(msg.gameId) || !Array.isArray(ids) || ids.length > 256 ||
                 !ids.every(validId) || new Set(ids).size !== ids.length ||
                 !Number.isSafeInteger(msg.revision) || msg.revision < 1 ||
-                Object.keys(msg).length !== 4) return error("Invalid selection");
+                Object.keys(msg).length !== (msg.clusterIds === undefined ? 4 : 5) ||
+                (msg.clusterIds !== undefined && (!Array.isArray(msg.clusterIds) ||
+                    msg.clusterIds.length > 96 || !msg.clusterIds.every(validCluster))))
+                return error("Invalid selection");
+            // Keep the optional host catalog out of state_update frames for older clients.
+            const changed = room.state?.gameId !== msg.gameId;
+            if (changed || msg.clusterIds) room.clusters = msg.clusterIds;
             room.state = {
                 type: "state_update", revision: (room.state?.revision ?? 0) + 1,
                 gameId: msg.gameId, blockedClusterIds: ids
             };
             this.broadcast(room.state);
+            if (changed) this.refresh();
             this.save();
         } else return error("Unsupported message");
         member.expires = Date.now() + 90_000;
@@ -139,6 +197,22 @@ export class PartyRoom extends DurableObject {
 
     private broadcast(value: object) {
         for (const [ws, m] of this.peers) if (m.displayName) this.send(ws, value);
+    }
+
+    private snapshot() {
+        const room = this.room!;
+        const round = room.round ?? 0;
+        const pings = Object.fromEntries([...this.peers.values()]
+            .filter(m => m.displayName && m.report?.round === round)
+            .map(m => [m.id, m.report!.pings]));
+        return { type: "party_pings_update", gameId: room.state?.gameId, round, pings };
+    }
+
+    private refresh() {
+        const room = this.room!;
+        room.round = (room.round ?? 0) + 1;
+        this.broadcast({ type: "refresh_pings", gameId: room.state!.gameId, round: room.round });
+        this.broadcast(this.snapshot());
     }
 
     private roster() {
@@ -161,13 +235,17 @@ export class PartyRoom extends DurableObject {
         const m = this.peers.get(ws);
         if (!m || !this.room) return;
         this.peers.delete(ws);
+        delete m.report;
         ws.serializeAttachment(null);
         if (ws.readyState < 2) ws.close(1000, "Left party");
         if (m.id === this.room.hostId && this.peers.size) {
             this.room.grace = { ...m, expires: Date.now() + (explicit ? 0 : 15_000) };
         }
         this.expire();
-        if (this.room) this.roster();
+        if (this.room) {
+            this.roster();
+            this.broadcast(this.snapshot());
+        }
     }
 
     private expire() {

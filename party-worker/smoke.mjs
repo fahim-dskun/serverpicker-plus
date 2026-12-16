@@ -33,16 +33,39 @@ async function join(path) {
 try {
     const host = await join("create");
     const selection = { type: "state_update", gameId: "cs2", blockedClusterIds: ["sea"], revision: 1 };
-    host.publish(selection);
+    host.publish({ ...selection, clusterIds: ["sea", "tyo"] });
     assert.deepEqual(await host.next("state_update"), selection);
     const peer = await join(host.member.code);
     assert.deepEqual(await peer.next("state_update"), selection);
     peer.publish(selection);
     assert.match((await peer.next("error")).message, /host/);
     await peer.next("roster_update");
+    await peer.next("refresh_pings");
+    peer.publish({ type: "ping_update", gameId: "cs2", pings: { sea: 89, tyo: null, unknown: 13 } });
+    async function expectReport(ws, id) {
+        while (true) {
+            const frame = await ws.next("party_pings_update");
+            if (frame.pings[id]) return frame.pings[id];
+        }
+    }
+    assert.deepEqual(await expectReport(host, peer.member.id), { sea: 89, tyo: null });
+    peer.publish({ type: "refresh_pings" });
+    await peer.next("refresh_pings");
+    peer.publish({ type: "refresh_pings" });
+    assert.match((await peer.next("error")).message, /Wait/);
+    peer.publish({ type: "kick_all" });
+    assert.match((await peer.next("error")).message, /host/);
     host.publish({ type: "transfer_host", targetMemberId: peer.member.id });
     assert.equal((await peer.next("roster_update")).hostId, peer.member.id);
-    console.log("WebSocket upgrade, late join, permissions and transfer passed");
+    const kicked = ws => new Promise(resolve => { ws.onclose = ev => resolve([ev.code, ev.reason]); });
+    const hostClose = kicked(host);
+    peer.publish({ type: "kick", targetMemberId: host.member.id });
+    assert.deepEqual(await hostClose, [4003, "Kicked by host"]);
+    const extra = await join(peer.member.code);
+    const extraClose = kicked(extra);
+    peer.publish({ type: "kick_all" });
+    assert.deepEqual(await extraClose, [4003, "Kicked by host"]);
+    console.log("Party sync, ping reports, cooldown, host transfer, kick and kick all passed");
 } finally {
     clearTimeout(timeout);
     for (const ws of sockets) ws.close();
