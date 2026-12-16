@@ -61,6 +61,10 @@ namespace ServerPickerX.Models
         [ObservableProperty]
         private IReadOnlyList<long> pingHistory = [];
 
+        [ObservableProperty] private string partyPingSummary = "";
+        [ObservableProperty] private string partyPingDetails = "";
+        [ObservableProperty] private string partyPeak = "";
+
         public string PingDisplay =>
             !string.IsNullOrWhiteSpace(Ping)
                 ? Ping

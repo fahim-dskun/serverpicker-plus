@@ -18,6 +18,9 @@ using ServerPickerX.Services.Themes;
 using ServerPickerX.Services.Versions;
 using ServerPickerX.Settings;
 using ServerPickerX.ViewModels;
+using ServerPickerX.Services.Party;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Net;
 using System.Net.Http;
 using Xunit;
@@ -59,7 +62,7 @@ namespace ServerPickerX.Tests.ViewModels
 
         private (MainShellViewModel Vm, MockFirewallService Firewall, JsonSetting Settings, Mock<IAudioFeedbackService> Audio) CreateShell(
             bool rememberLastGame = false,
-            bool restoreLastPreset = false)
+            bool restoreLastPreset = false, PartyWire? wire = null)
         {
             var logger = new Mock<ILoggerService>();
             var msgBox = new Mock<IMessageBoxService>();
@@ -108,7 +111,142 @@ namespace ServerPickerX.Tests.ViewModels
                 logger.Object,
                 defProvider);
 
+            if (wire != null) vm.ConnectParty = (_, _) => wire;
             return (vm, firewall, settings, audio);
+        }
+
+        private sealed class PartyWire : IPartyConnection
+        {
+            public List<JsonObject> Sent { get; } = [];
+            private readonly TaskCompletionSource _end = new();
+            private Func<JsonElement, Task>? _receive;
+
+            public Task RunAsync(string? code, Func<JsonElement, Task> receive, Action<string> status)
+            {
+                _receive = receive;
+                return _end.Task;
+            }
+
+            public Task<bool> SendAsync(JsonObject message)
+            {
+                Sent.Add(message);
+                return Task.FromResult(true);
+            }
+
+            public Task LeaveAsync() { _end.TrySetResult(); return Task.CompletedTask; }
+            public void Remove() => _end.TrySetException(new IOException("The host removed you from the party."));
+            public async Task Frame(object message)
+            {
+                Assert.NotNull(_receive);
+                await _receive(JsonSerializer.SerializeToElement(message));
+            }
+
+            public async Task Open(bool host)
+            {
+                await Frame(new { type = "joined", id = "local", code = "ABC234" });
+                await Frame(new
+                {
+                    type = "roster_update", hostId = host ? "local" : "other",
+                    members = new[]
+                    {
+                        new { id = "local", displayName = "Me", isHost = host, syncPaused = false },
+                        new { id = "other", displayName = "Someone", isHost = !host, syncPaused = false }
+                    }
+                });
+                await Frame(new { type = "state_update", revision = 1, gameId = "cs2", blockedClusterIds = new[] { "lax" } });
+                await Frame(new { type = "refresh_pings", gameId = "cs2", round = 7 });
+                await Frame(new
+                {
+                    type = "party_pings_update", gameId = "cs2", round = 7,
+                    pings = new { local = new { lax = 90, fra = 95 }, other = new { lax = 145, fra = 85 } }
+                });
+            }
+        }
+
+        [Fact]
+        public async Task DisplayNameRequiredAndSettingsSearchDropsRemovedEntries()
+        {
+            var (vm, _, _, _) = CreateShell();
+            await vm.InitializeAsync(initialGameId: "cs2");
+            Assert.Equal(JsonSetting.DefaultPartyName, vm.PartyDisplayName);
+            foreach (var blank in new[] { "", "    ", "\t", "a\rb", new string('x', 33) })
+            {
+                vm.PartyDisplayName = blank;
+                Assert.False(vm.JoinPartyCommand.CanExecute(null));
+                Assert.False(vm.CreatePartyCommand.CanExecute(null));
+            }
+            vm.PartyDisplayName = "  Dskun  ";
+            Assert.True(vm.JoinPartyCommand.CanExecute(null));
+            Assert.True(vm.CreatePartyCommand.CanExecute(null));
+            foreach (var query in new[] { "include beta updates", "party server", "upstream", "third-party dependencies" })
+            {
+                vm.SettingsSearchText = query;
+                Assert.Equal("No matching setting section", vm.SettingsSearchHint);
+            }
+            vm.SettingsSearchText = "updates on startup";
+            Assert.Equal("Jumped to General", vm.SettingsSearchHint);
+        }
+
+        [Fact]
+        public async Task HostCanApplyRecommendationsAndConfirmOrCancelKickAll()
+        {
+            var wire = new PartyWire();
+            var (vm, rules, _, _) = CreateShell(wire: wire);
+            await vm.InitializeAsync(initialGameId: "cs2");
+            vm.CreatePartyCommand.Execute(null);
+            await wire.Open(true);
+            Assert.Contains(wire.Sent, s => s["type"]!.ToString() == "ping_update" && s["pings"]!["fra"]!.GetValue<int>() == 18);
+            Assert.Equal("fra", vm.Recommendations[0].Server.Name);
+            await vm.ApplyPartyServerCommand.ExecuteAsync(vm.Recommendations[0]);
+            var published = wire.Sent.Last(s => s["type"]!.ToString() == "state_update");
+            Assert.Equal(vm.AllServers.Count - 1, published["blockedClusterIds"]!.AsArray().Count);
+            Assert.DoesNotContain(await rules.GetOwnedRulesAsync(), r => r.ServerKey == "fra");
+            Assert.True(vm.CanKickAll);
+            await vm.KickCommand.ExecuteAsync(vm.Members.Single(m => !m.IsHost));
+            Assert.Equal("other", wire.Sent.Last(s => s["type"]!.ToString() == "kick")["targetMemberId"]!.ToString());
+            vm.RequestKickAllCommand.Execute(null);
+            Assert.True(vm.ShowKickAllPrompt);
+            vm.CancelKickAllCommand.Execute(null);
+            await vm.ConfirmKickAllCommand.ExecuteAsync(null);
+            Assert.DoesNotContain(wire.Sent, m => m["type"]!.ToString() == "kick_all");
+            vm.RequestKickAllCommand.Execute(null);
+            await vm.ConfirmKickAllCommand.ExecuteAsync(null);
+            Assert.Single(wire.Sent, m => m["type"]!.ToString() == "kick_all");
+            await wire.Frame(new { type = "roster_update", hostId = "local", members = new[] {
+                new { id = "local", displayName = "Me", isHost = true, syncPaused = false } } });
+            Assert.False(vm.CanKickAll);
+            Assert.False(vm.RequestKickAllCommand.CanExecute(null));
+            await vm.LeavePartyCommand.ExecuteAsync(null);
+            Assert.Empty(await rules.GetOwnedRulesAsync());
+        }
+
+        [Fact]
+        public async Task KickedMemberRestoresRulesAndClearsReadOnlyPingRows()
+        {
+            var wire = new PartyWire();
+            var (vm, rules, _, _) = CreateShell(wire: wire);
+            await vm.InitializeAsync(initialGameId: "cs2");
+            var fra = vm.AllServers.Single(s => s.Name == "fra");
+            await rules.BlockServersAsync("cs2", "Counter Strike 2", [fra]);
+            vm.InviteInput = "ABC234";
+            vm.JoinPartyCommand.Execute(null);
+            await wire.Open(false);
+            Assert.False(vm.CanKickAll);
+            Assert.Contains("Someone    85 ms", fra.PartyPingDetails);
+            Assert.False(vm.ApplyPartyServerCommand.CanExecute(vm.Recommendations[0]));
+            await vm.KickCommand.ExecuteAsync(vm.Members[0]);
+            await vm.ConfirmKickAllCommand.ExecuteAsync(null);
+            Assert.DoesNotContain(wire.Sent, m => m["type"]!.ToString() is "kick" or "kick_all");
+            Assert.Equal("lax", Assert.Single(await rules.GetOwnedRulesAsync()).ServerKey);
+            await wire.Frame(new { type = "party_pings_update", gameId = "cs2", round = 6, pings = new { } });
+            Assert.Equal(2, vm.Recommendations.Count);
+            wire.Remove();
+            for (int i = 0; i < 100 && vm.PartyActive; i++) await Task.Delay(10);
+            Assert.False(vm.PartyActive);
+            Assert.Contains("host removed", vm.PartyStatus);
+            Assert.Empty(vm.Recommendations);
+            Assert.Empty(fra.PartyPingDetails);
+            Assert.Equal("fra", Assert.Single(await rules.GetOwnedRulesAsync()).ServerKey);
         }
 
 #if PARTY_LIVE
@@ -121,7 +259,6 @@ namespace ServerPickerX.Tests.ViewModels
             await peer.InitializeAsync(initialGameId: "cs2");
             host.PartyDisplayName = "Test host";
             peer.PartyDisplayName = "Test member";
-            host.PartyServer = peer.PartyServer = "";
             var lax = host.AllServers.Single(s => s.Name == "lax");
             var fra = peer.AllServers.Single(s => s.Name == "fra");
             await peerRules.BlockServersAsync("cs2", "Counter Strike 2", [fra]);
@@ -152,6 +289,22 @@ namespace ServerPickerX.Tests.ViewModels
                 Assert.Single(await peerRules.GetOwnedRulesAsync());
                 await peer.TogglePartyPauseCommand.ExecuteAsync(null);
                 await WaitForAsync(() => peer.BlockedServerCount == 0);
+                await WaitForAsync(() => host.Recommendations.Count > 0 && peer.Recommendations.Count > 0);
+                await host.ApplyPartyServerCommand.ExecuteAsync(host.Recommendations[0]);
+                await WaitForAsync(() => peer.BlockedServerCount == peer.AllServers.Count - 1);
+                await host.KickCommand.ExecuteAsync(host.Members.Single(m => !m.IsHost));
+                await WaitForAsync(() => !peer.PartyActive && host.Members.Count == 1);
+                Assert.Contains("host removed", peer.PartyStatus);
+                Assert.Equal("fra", Assert.Single(await peerRules.GetOwnedRulesAsync()).ServerKey);
+                peer.JoinPartyCommand.Execute(null);
+                await WaitForAsync(() => peer.PartyActive && host.CanKickAll);
+                host.RequestKickAllCommand.Execute(null);
+                await host.ConfirmKickAllCommand.ExecuteAsync(null);
+                await WaitForAsync(() => !peer.PartyActive && host.Members.Count == 1);
+                Assert.Contains("host removed", peer.PartyStatus);
+                Assert.Equal("fra", Assert.Single(await peerRules.GetOwnedRulesAsync()).ServerKey);
+                peer.JoinPartyCommand.Execute(null);
+                await WaitForAsync(() => peer.PartyActive && host.CanKickAll);
                 host.RequestTransferCommand.Execute(host.Members.Single(m => !m.IsHost));
                 await host.ConfirmTransferCommand.ExecuteAsync(null);
                 await WaitForAsync(() => peer.PartyHost && !host.PartyHost);

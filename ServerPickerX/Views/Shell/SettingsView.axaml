@@ -175,21 +175,6 @@
                             <Separator Background="{DynamicResource OledBorderBrush}" Height="1" />
 
                             <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel>
-                                    <TextBlock Text="Include Beta Updates" FontWeight="Medium" />
-                                    <TextBlock Text="{Binding AppVersion, StringFormat='Current version {0}'}" FontSize="12"
-                                               Foreground="{DynamicResource OledTextSecondaryBrush}" />
-                                </StackPanel>
-                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding IncludeBetaUpdates}" OnContent="" OffContent="" />
-                            </Grid>
-
-                            <TextBlock Text="Party server" FontWeight="Medium" />
-                            <TextBox Text="{Binding PartyServer}" IsEnabled="{Binding !PartyActive}"
-                                     PlaceholderText="wss://serverpicker-party.fahimzzmn93.workers.dev" />
-                            <TextBlock Text="Leave blank for the default server. Use only a server you trust." FontSize="12"
-                                       Foreground="{DynamicResource OledTextSecondaryBrush}" />
-                            <Separator Background="{DynamicResource OledBorderBrush}" Height="1" />
-                            <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,18,0">
                                     <TextBlock Text="Check for Updates on Startup" FontSize="13.5" FontWeight="Medium" />
                                     <TextBlock Text="Checks fahim-dskun/serverpicker-plus releases safely without blocking startup." FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource OledTextSecondaryBrush}" />
@@ -645,18 +630,9 @@
 
                             <WrapPanel Orientation="Horizontal">
                                 <Button Classes="oled-primary-btn" Margin="0,0,8,8" Content="ServerPicker+ GitHub" Command="{Binding OpenForkRepositoryCommand}" />
-                                <Button Classes="oled-btn" Margin="0,0,8,8" Content="Original Upstream (FN-FAL113)" Command="{Binding OpenUpstreamRepositoryCommand}" />
                                 <Button Classes="oled-btn" Margin="0,0,8,8" Content="Open Log Directory" Command="{Binding OpenLogsDirectoryCommand}" />
                                 <Button Classes="oled-btn" Margin="0,0,8,8" Content="Check for Updates" Command="{Binding CheckUpdatesNowCommand}" />
                             </WrapPanel>
-
-                            <Separator Background="{DynamicResource OledBorderBrush}" Height="1" />
-
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Third-Party Dependencies &amp; Asset Notices" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="• Avalonia UI, CommunityToolkit.Mvvm, Microsoft.Extensions.DependencyInjection, MessageBox.Avalonia, Inter font." FontSize="11.5" Foreground="{DynamicResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
-                                <TextBlock Text="• Valve Steam Datagram Relay endpoints and country flag assets derived from Server Picker X; game icons in Assets/games are custom, game-inspired assets without game publisher affiliation." FontSize="11.5" Foreground="{DynamicResource OledTextSecondaryBrush}" TextWrapping="Wrap" />
-                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>

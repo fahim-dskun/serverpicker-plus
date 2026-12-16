@@ -774,8 +774,6 @@ namespace ServerPickerX.ViewModels
                 RememberLastGame = _settings.remember_last_game;
                 RestoreLastPresetOnStartup = _settings.restore_last_preset_on_startup;
                 PartyDisplayName = _settings.party_display_name;
-                PartyServer = _settings.party_server;
-                IncludeBetaUpdates = _settings.AllowPrereleases;
                 VersionCheckOnStartup = _settings.version_check_on_startup;
                 SelectedLanguage = Locales.All.Contains(_settings.language) ? _settings.language : Locales.English;
                 SelectedRenderMode = RenderModeOptions.Contains(_settings.render_mode) ? _settings.render_mode : RenderModes.Software;
@@ -1075,7 +1073,9 @@ namespace ServerPickerX.ViewModels
             }
 
             string q = value.Trim().ToLowerInvariant();
-            if (q.Contains("glow") || q.Contains("motion") || q.Contains("density") || q.Contains("compact") || q.Contains("render") || q.Contains("oled") || q.Contains("accent") || q.Contains("theme") || q.Contains("light") || q.Contains("dark") || q.Contains("purple") || q.Contains("color"))
+            if (q.Contains("beta") || q.Contains("party server") || q.Contains("upstream") || q.Contains("asset notices"))
+                SettingsSearchHint = "No matching setting section";
+            else if (q.Contains("glow") || q.Contains("motion") || q.Contains("density") || q.Contains("compact") || q.Contains("render") || q.Contains("oled") || q.Contains("accent") || q.Contains("theme") || q.Contains("light") || q.Contains("dark") || q.Contains("purple") || q.Contains("color"))
             {
                 CurrentSettingsCategory = SettingsCategory.Appearance;
                 SettingsSearchHint = "Jumped to Appearance";
@@ -1187,6 +1187,7 @@ namespace ServerPickerX.ViewModels
 
             UpdateLowPingRecommendations();
             ApplyServerFilterAndSort();
+            UpdatePartyPings();
         }
 
         private void ClearServerListWithListeners()
@@ -1194,6 +1195,7 @@ namespace ServerPickerX.ViewModels
             foreach (ServerModel server in AllServers)
             {
                 server.PropertyChanged -= OnServerModelPropertyChanged;
+                ClearPartyRow(server);
             }
 
             AllServers.Clear();
@@ -1787,14 +1789,16 @@ namespace ServerPickerX.ViewModels
 
         // Right-Click Single-Server Context Actions
         [RelayCommand(CanExecute = nameof(CanEditRules))]
-        private async Task UseOnlyThisServerAsync(ServerModel? target)
+        private Task UseOnlyThisServerAsync(ServerModel? target) => ApplyOnlyAsync(target, AllServers);
+
+        private async Task ApplyOnlyAsync(ServerModel? target, IReadOnlyCollection<ServerModel> servers)
         {
-            if (target == null || SelectedGame == null || IsBusyOperation || AllServers.Count == 0)
+            if (target == null || SelectedGame == null || IsBusyOperation || IsLoadingServers || !servers.Contains(target))
             {
                 return;
             }
 
-            List<ServerModel> othersToBlock = AllServers.Where(s => !ReferenceEquals(s, target)).ToList();
+            List<ServerModel> othersToBlock = servers.Where(s => !ReferenceEquals(s, target)).ToList();
             if (!CanEditRules || IsBusyOperation) return;
             IsBusyOperation = true;
             target.FirewallState = ServerFirewallState.OperationInProgress;
@@ -1807,7 +1811,7 @@ namespace ServerPickerX.ViewModels
             {
                 FirewallOperationResult unblockResult = await UnblockDashboardAsync([target]);
 
-                FirewallOperationResult? blockOthersResult = othersToBlock.Count > 0
+                FirewallOperationResult? blockOthersResult = unblockResult.Succeeded && othersToBlock.Count > 0
                     ? await _firewallService.BlockServersAsync(SelectedGame.Id, SelectedGame.GameMode, othersToBlock)
                     : null;
 
@@ -2749,9 +2753,6 @@ namespace ServerPickerX.ViewModels
         // About & External Links
         [RelayCommand]
         private Task OpenForkRepositoryAsync() => _processService.OpenUrl(AppMetadata.RepositoryUrl);
-
-        [RelayCommand]
-        private Task OpenUpstreamRepositoryAsync() => _processService.OpenUrl(AppMetadata.UpstreamRepositoryUrl);
 
         [RelayCommand]
         private Task OpenLogsDirectoryAsync()

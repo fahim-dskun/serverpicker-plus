@@ -19,7 +19,8 @@ public sealed record PartyMember(string Id, string DisplayName, bool IsHost, boo
 public partial class MainShellViewModel
 {
     private PartySession _session = new();
-    private PartyConnection? _connection;
+    internal Func<string, string, IPartyConnection> ConnectParty { get; set; } = (name, version) => new PartyConnection(name, version);
+    private IPartyConnection? _connection;
     private PartyFirewall? _partyRules;
     private Task? _partyLifetime;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
@@ -30,8 +31,10 @@ public partial class MainShellViewModel
 
     public bool IsPartyTabVisible => CurrentSection == ShellSection.Party;
     public ObservableCollection<PartyMember> Members { get; } = [];
-    [ObservableProperty] private string partyDisplayName = "";
-    [ObservableProperty] private string partyServer = "";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreatePartyCommand), nameof(JoinPartyCommand))]
+    [NotifyPropertyChangedFor(nameof(HasValidPartyName))]
+    private string partyDisplayName = "";
     [ObservableProperty] private string inviteInput = "";
     [ObservableProperty] private string partyCode = "";
     [ObservableProperty] private string inviteLink = "";
@@ -40,6 +43,9 @@ public partial class MainShellViewModel
     [ObservableProperty] private string transferPrompt = "";
     [ObservableProperty] private bool showTransferPrompt;
     [ObservableProperty] private bool partyActive;
+    [ObservableProperty] private bool showOptimal;
+    [RelayCommand] private void ShowOverview() => ShowOptimal = false;
+    [RelayCommand] private void ShowRecommendations() => ShowOptimal = true;
     [ObservableProperty] private bool partyConnecting;
     [ObservableProperty] private bool partyHost;
     [ObservableProperty] private string pauseLabel = "Pause Sync";
@@ -47,13 +53,13 @@ public partial class MainShellViewModel
     [ObservableProperty] private bool restorePending;
     public event Action<string>? CopyPartyText;
 
-    partial void OnPartyServerChanged(string value) => PersistSetting(s => s.party_server = value);
     partial void OnPartyDisplayNameChanged(string value) => PersistSetting(s => s.party_display_name = value);
 
     partial void OnCanEditRulesChanged(bool value)
     {
         NotifyFirewallActionCommandStates();
         UseOnlyThisServerCommand.NotifyCanExecuteChanged();
+        ApplyPartyServerCommand.NotifyCanExecuteChanged();
         BlockSingleServerCommand.NotifyCanExecuteChanged();
         UnblockSingleServerCommand.NotifyCanExecuteChanged();
         ApplyPresetFromDashboardCommand.NotifyCanExecuteChanged();
@@ -71,9 +77,11 @@ public partial class MainShellViewModel
 
     [RelayCommand] private void CopyInvite() => CopyPartyText?.Invoke(InviteLink);
     [RelayCommand] private void CopyCode() => CopyPartyText?.Invoke(PartyCode);
-    [RelayCommand] private void CreateParty() => StartParty(null);
+    public bool HasValidPartyName => PartyProtocol.ValidName(PartyDisplayName);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasValidPartyName))] private void CreateParty() => StartParty(null);
+
+    [RelayCommand(CanExecute = nameof(HasValidPartyName))]
     private void JoinParty()
     {
         if (PartyProtocol.Normalize(InviteInput) is not { } code)
@@ -87,21 +95,21 @@ public partial class MainShellViewModel
     private void StartParty(string? code)
     {
         if (RestorePending || PartyActive || PartyConnecting || IsBusyOperation || IsResettingApp || _leaving) return;
-        string name = PartyDisplayName.Trim();
-        if (name.Length is < 1 or > 32 || name.Any(char.IsControl))
+        if (!HasValidPartyName)
         {
             PartyStatus = "Enter a display name up to 32 characters.";
             return;
         }
+        string name = PartyDisplayName.Trim();
         _creating = code == null;
         _session = new PartySession();
         _published = 0;
         _partyRules ??= new PartyFirewall(_firewallService);
-        _connection = new PartyConnection(PartyServer, name, AppVersion);
+        _connection = ConnectParty(name, AppVersion);
         _partyLifetime = RunPartyAsync(code, _connection);
     }
 
-    private async Task RunPartyAsync(string? code, PartyConnection connection)
+    private async Task RunPartyAsync(string? code, IPartyConnection connection)
     {
         PartyConnecting = true;
         CanEditRules = false;
@@ -113,6 +121,7 @@ public partial class MainShellViewModel
             await connection.RunAsync(code, ReceivePartyAsync, message =>
             {
                 CanEditRules = false;
+                ResetPartyPings();
                 PartyStatus = message;
                 RecordActivity("Party", message, ToastSeverity.Warning);
             });
@@ -128,6 +137,8 @@ public partial class MainShellViewModel
         finally
         {
             _connection = null;
+            ResetPartyPings();
+            ShowOptimal = ShowKickAllPrompt = CanKickAll = false;
             _leaving = true;
             CanEditRules = false;
             await RestorePartyAsync(reason);
@@ -160,7 +171,7 @@ public partial class MainShellViewModel
         catch (Exception ex)
         {
             RestorePending = true;
-            PartyStatus = "Couldn't restore your rules. Check firewall access and retry.";
+            PartyStatus = reason + " Couldn't restore your rules. Check firewall access and retry.";
             RecordActivity("Party", PartyStatus, ToastSeverity.Error);
             AddToast("Party", PartyStatus, ToastSeverity.Error);
             await _logger.LogErrorAsync(PartyStatus, ex.Message);
@@ -212,6 +223,11 @@ public partial class MainShellViewModel
                     Members.Add(new(m.GetProperty("id").GetString()!, m.GetProperty("displayName").GetString()!,
                         host, m.GetProperty("syncPaused").GetBoolean(), PartyHost && !host));
                 }
+                CanKickAll = PartyHost && Members.Any(m => !m.IsHost);
+                // A changed roster needs a fresh confirmation.
+                ShowKickAllPrompt = false;
+                if (_transferTarget != null && !Members.Contains(_transferTarget)) ShowTransferPrompt = false;
+                UpdatePartyPings();
                 string hostName = Members.FirstOrDefault(m => m.IsHost)?.DisplayName ?? "Reconnecting…";
                 PartySummary = $"{PartyCode}   ·   {Members.Count}/12   ·   Host: {hostName}";
                 if (changed)
@@ -230,10 +246,18 @@ public partial class MainShellViewModel
                     WarnParty("Ignored an invalid party selection or unknown game.");
                     return;
                 }
+                if (_session.Latest?.GameId != state.GameId && state.Revision > (_session.Latest?.Revision ?? 0)) ResetPartyPings();
                 if (_session.Receive(state)) await SyncLatestAsync();
                 break;
+            case "refresh_pings":
+                BeginPartyRefresh(msg);
+                break;
+            case "party_pings_update":
+                ReadPartyPings(msg);
+                break;
             case "error":
-                WarnParty("Party request rejected. Check who is hosting.");
+                WarnParty(msg.TryGetProperty("message", out var reason) && reason.GetString() is { Length: > 0 and <= 100 } text
+                    ? text : "Party request rejected. Check who is hosting.");
                 break;
         }
     }
@@ -311,11 +335,14 @@ public partial class MainShellViewModel
         {
             string game = SelectedGame.Id;
             string[] ids = await _partyRules!.ReadBlockedAsync(game, _activeServerDataService.GetServerData());
+            var clusters = new JsonArray();
+            foreach (var server in PartyClusters(_activeServerDataService.GetServerData().UnclusteredServers))
+                clusters.Add((JsonNode?)JsonValue.Create(server.Name));
             var blocked = new JsonArray();
             foreach (string id in ids) blocked.Add((JsonNode?)JsonValue.Create(id));
             if (_connection != null && await _connection.SendAsync(new JsonObject
             {
-                ["type"] = "state_update", ["gameId"] = game, ["revision"] = ++_published, ["blockedClusterIds"] = blocked
+                ["type"] = "state_update", ["gameId"] = game, ["revision"] = ++_published, ["blockedClusterIds"] = blocked, ["clusterIds"] = clusters
             }))
                 RecordActivity("Party", $"Shared {game} rules with the party.", ToastSeverity.Info);
             else WarnParty("Could not share the current selection.");
@@ -347,9 +374,40 @@ public partial class MainShellViewModel
     [RelayCommand]
     private void RequestTransfer(PartyMember member)
     {
+        if (!PartyHost || !member.CanTransfer || !Members.Contains(member)) return;
+        ShowKickAllPrompt = false;
         _transferTarget = member;
         TransferPrompt = $"Make {member.DisplayName} host? Their changes will sync to everyone.";
         ShowTransferPrompt = true;
+    }
+
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RequestKickAllCommand))] private bool canKickAll;
+    [ObservableProperty] private bool showKickAllPrompt;
+
+    [RelayCommand]
+    private async Task KickAsync(PartyMember member)
+    {
+        if (!PartyHost || _connection == null || _leaving || !member.CanTransfer || !Members.Contains(member)) return;
+        ShowTransferPrompt = false;
+        await _connection.SendAsync(new JsonObject { ["type"] = "kick", ["targetMemberId"] = member.Id });
+    }
+
+    [RelayCommand(CanExecute = nameof(CanKickAll))]
+    private void RequestKickAll()
+    {
+        if (!CanKickAll || !PartyHost) return;
+        ShowTransferPrompt = false;
+        ShowKickAllPrompt = true;
+    }
+
+    [RelayCommand] private void CancelKickAll() => ShowKickAllPrompt = false;
+
+    [RelayCommand]
+    private async Task ConfirmKickAllAsync()
+    {
+        if (!ShowKickAllPrompt || !CanKickAll || !PartyHost || _connection == null || _leaving) return;
+        ShowKickAllPrompt = false;
+        await _connection.SendAsync(new JsonObject { ["type"] = "kick_all" });
     }
 
     [RelayCommand] private void CancelTransfer() => ShowTransferPrompt = false;

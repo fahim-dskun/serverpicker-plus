@@ -39,6 +39,28 @@ namespace ServerPickerX.Tests.Services.Settings
         }
 
         [Fact]
+        public async Task DefaultNameUsesMachineAndCustomNameSurvivesSettingsMigration()
+        {
+            Assert.Equal("Desk", JsonSetting.ResolvePartyName("Desk", "Account"));
+            Assert.Equal("Account", JsonSetting.ResolvePartyName(" ", "Account"));
+            string path = Path.Combine(_tempDir, "legacy-party.json");
+            await File.WriteAllTextAsync(path, """{"party_display_name":"  Alice  ","party_server":"wss://invalid.example","include_beta_updates":true}""");
+            var settings = new JsonSetting(path);
+            await settings.LoadSettingsAsync();
+            Assert.Equal("Alice", settings.party_display_name);
+            await settings.SaveSettingsAsync();
+            string saved = await File.ReadAllTextAsync(path);
+            Assert.DoesNotContain("party_server", saved);
+            Assert.DoesNotContain("include_beta_updates", saved);
+            await File.WriteAllTextAsync(path, System.Text.Json.JsonSerializer.Serialize(new
+            {
+                schema_version = 2, party_display_name = Environment.UserName
+            }));
+            await settings.LoadSettingsAsync();
+            Assert.Equal(JsonSetting.DefaultPartyName, settings.party_display_name);
+        }
+
+        [Fact]
         public void Defaults_MatchApprovedPreferences()
         {
             var settings = new JsonSetting(Path.Combine(_tempDir, "settings.json"));
@@ -55,8 +77,7 @@ namespace ServerPickerX.Tests.Services.Settings
             Assert.Equal(0.30, settings.audio_volume, 2);
             Assert.Equal("OledBlack", settings.appearance_theme);
             Assert.False(settings.has_seen_tutorial);
-            Assert.Null(settings.include_beta_updates);
-            Assert.False(settings.AllowPrereleases);
+            Assert.Equal(JsonSetting.DefaultPartyName, settings.party_display_name);
         }
 
         [Fact]

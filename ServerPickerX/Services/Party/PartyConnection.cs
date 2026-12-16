@@ -10,7 +10,14 @@ using System.Threading.Tasks;
 
 namespace ServerPickerX.Services.Party;
 
-internal sealed class PartyConnection(string server, string name, string version)
+internal interface IPartyConnection
+{
+    Task RunAsync(string? code, Func<JsonElement, Task> receive, Action<string> status);
+    Task<bool> SendAsync(JsonObject msg);
+    Task LeaveAsync();
+}
+
+internal sealed class PartyConnection(string name, string version) : IPartyConnection
 {
     private readonly SemaphoreSlim _sendGate = new(1, 1);
     private readonly CancellationTokenSource _stop = new();
@@ -31,7 +38,7 @@ internal sealed class PartyConnection(string server, string name, string version
             {
                 using var connect = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 connect.CancelAfter(TimeSpan.FromSeconds(6));
-                await socket.ConnectAsync(PartyProtocol.Endpoint(server, _code), connect.Token);
+                await socket.ConnectAsync(PartyProtocol.Endpoint(PartyProtocol.DefaultUrl, _code), connect.Token);
                 _socket = socket;
                 await SendAsync(new JsonObject { ["type"] = "join", ["displayName"] = name, ["appVersion"] = version });
                 using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -49,7 +56,12 @@ internal sealed class PartyConnection(string server, string name, string version
                         {
                             if (used == buffer.Length) throw new InvalidDataException("Party message too large.");
                             result = await socket.ReceiveAsync(buffer.AsMemory(used), timeout.Token);
-                            if (result.MessageType == WebSocketMessageType.Close) return;
+                            if (result.MessageType == WebSocketMessageType.Close)
+                            {
+                                if ((int?)socket.CloseStatus == 4003)
+                                    throw new IOException("The host removed you from the party.");
+                                return;
+                            }
                             if (result.MessageType != WebSocketMessageType.Text) throw new InvalidDataException();
                             used += result.Count;
                         } while (!result.EndOfMessage);

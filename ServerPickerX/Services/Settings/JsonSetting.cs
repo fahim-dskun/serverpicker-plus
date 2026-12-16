@@ -24,7 +24,7 @@ namespace ServerPickerX.Settings
     {
         public virtual string warning { get; private set; } = "Do not modify settings here! Only modify settings through ServerPicker+.";
 
-        public virtual int schema_version { get; set; } = 2;
+        public virtual int schema_version { get; set; } = 3;
 
         public virtual string game_mode { set; get; } = "Counter Strike 2";
 
@@ -36,13 +36,15 @@ namespace ServerPickerX.Settings
 
         public virtual bool is_clustered { get; set; } = false;
 
-        public bool? include_beta_updates { get; set; }
-        [JsonIgnore]
-        public bool AllowPrereleases => include_beta_updates ??
-            Services.Versions.VersionService.GetCurrentAssemblyVersion().Contains("-beta", StringComparison.OrdinalIgnoreCase);
+        public string party_display_name { get; set; } = DefaultPartyName;
 
-        public string party_display_name { get; set; } = Environment.UserName;
-        public string party_server { get; set; } = "";
+        internal static string DefaultPartyName => ResolvePartyName(Environment.MachineName, Environment.UserName);
+
+        internal static string ResolvePartyName(string machine, string user)
+        {
+            string name = string.IsNullOrWhiteSpace(machine) ? user.Trim() : machine.Trim();
+            return name.Length > 32 ? name[..32] : name;
+        }
 
         public virtual bool version_check_on_startup { get; set; } = true;
 
@@ -235,15 +237,13 @@ namespace ServerPickerX.Settings
 
         public virtual void ResetToDefaults()
         {
-            schema_version = 2;
+            schema_version = 3;
             game_mode = "Counter Strike 2";
             render_mode = "Software (CPU)";
             language = "English | en-us";
             server_revisions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             is_clustered = false;
-            include_beta_updates = null;
-            party_display_name = Environment.UserName;
-            party_server = "";
+            party_display_name = DefaultPartyName;
             version_check_on_startup = true;
             server_presets = [];
             last_selected_preset_names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -273,7 +273,7 @@ namespace ServerPickerX.Settings
             try
             {
                 await ReadAndApplyFromFileAsync(sourcePath);
-                schema_version = 2;
+                schema_version = 3;
                 WasMigratedFromLegacy = true;
                 await SaveSettingsAsync();
 
@@ -313,7 +313,7 @@ namespace ServerPickerX.Settings
 
         private void ApplyDeserializedValues(JsonSetting localSettings)
         {
-            schema_version = localSettings.schema_version < 2 ? 2 : localSettings.schema_version;
+            schema_version = Math.Max(3, localSettings.schema_version);
             game_mode = string.IsNullOrWhiteSpace(localSettings.game_mode) ? "Counter Strike 2" : localSettings.game_mode;
             render_mode = string.IsNullOrWhiteSpace(localSettings.render_mode) ? "Software (CPU)" : localSettings.render_mode;
             language = string.IsNullOrWhiteSpace(localSettings.language) ? "English | en-us" : localSettings.language;
@@ -321,9 +321,10 @@ namespace ServerPickerX.Settings
                 ? new Dictionary<string, string>(localSettings.server_revisions, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             is_clustered = localSettings.is_clustered;
-            include_beta_updates = localSettings.include_beta_updates;
-            party_display_name = string.IsNullOrWhiteSpace(localSettings.party_display_name) ? Environment.UserName : localSettings.party_display_name;
-            party_server = localSettings.party_server ?? "";
+            // Version 2 saved the OS account name even when the user never edited it.
+            bool oldDefault = localSettings.schema_version < 3 && localSettings.party_display_name == Environment.UserName;
+            party_display_name = oldDefault || string.IsNullOrWhiteSpace(localSettings.party_display_name)
+                ? DefaultPartyName : localSettings.party_display_name.Trim();
             version_check_on_startup = localSettings.version_check_on_startup;
             server_presets = (localSettings.server_presets ?? [])
                 .Where(p => p != null && !string.IsNullOrWhiteSpace(p.Name) && !string.IsNullOrWhiteSpace(p.GameMode))

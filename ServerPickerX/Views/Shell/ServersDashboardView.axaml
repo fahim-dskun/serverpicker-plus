@@ -513,9 +513,14 @@
                                                                    Foreground="{DynamicResource SemanticAmberBrush}" />
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding ReachabilityText}"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource OledTextMutedBrush}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding ReachabilityText}" FontSize="11"
+                                                               Foreground="{DynamicResource OledTextMutedBrush}" />
+                                                    <TextBlock Text="{Binding PartyPingSummary}" FontSize="11" FontWeight="Medium"
+                                                               IsVisible="{Binding PartyPingSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                               Foreground="{Binding PartyPeak, Converter={StaticResource PingColorConverter}}"
+                                                               ToolTip.Tip="{Binding PartyPingDetails}" ToolTip.ShowDelay="120" />
+                                                </StackPanel>
                                             </StackPanel>
 
                                             <!-- Latency History Sparkline -->

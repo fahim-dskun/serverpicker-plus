@@ -36,6 +36,9 @@ internal static partial class PartyProtocol
         return new Uri(url + "/" + (code ?? "create"));
     }
 
+    public static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) &&
+        name.Trim().Length <= 32 && !name.Any(char.IsControl);
+
     public static bool ValidId(string? id) => id != null && IdPattern().IsMatch(id);
 
     public static PartyState? ParseState(JsonElement message)

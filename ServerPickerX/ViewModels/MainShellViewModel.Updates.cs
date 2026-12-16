@@ -15,17 +15,9 @@ public partial class MainShellViewModel
     private bool _checkingUpdates;
     private string _releaseUrl = AppMetadata.ReleasesUrl;
 
-    [ObservableProperty] private bool includeBetaUpdates;
     [ObservableProperty] private bool updateAvailable;
     [ObservableProperty] private string updateBanner = "";
     [ObservableProperty] private string updateAction = "";
-
-    partial void OnIncludeBetaUpdatesChanged(bool value)
-    {
-        PersistToggleSetting(s => s.include_beta_updates = value);
-        UpdateAvailable = false;
-        VersionCheckStatusMessage = "";
-    }
 
     [RelayCommand]
     private Task CheckUpdatesNowAsync() => CheckUpdatesAsync(true);
@@ -34,12 +26,10 @@ public partial class MainShellViewModel
     {
         if (_checkingUpdates || (!manual && !VersionCheckOnStartup)) return;
         _checkingUpdates = true;
-        bool beta = IncludeBetaUpdates;
         VersionCheckStatusMessage = "Checking GitHub releases…";
         try
         {
             var result = await _versionService.CheckForUpdatesAsync(isManual: manual);
-            if (beta != IncludeBetaUpdates) return;
             VersionCheckStatusMessage = result.Message;
             if (manual)
                 _audioService.Play(result.Status == VersionCheckStatus.NetworkError ? TactileSoundKind.Error : TactileSoundKind.Confirm);
@@ -47,9 +37,8 @@ public partial class MainShellViewModel
             if (result.Status != VersionCheckStatus.UpdateAvailable) return;
 
             string? package = null;
-            try { package = await WindowsUpdater.AvailableAsync(beta); }
+            try { package = await WindowsUpdater.AvailableAsync(); }
             catch (Exception ex) { await _logger.LogWarningAsync($"Could not read the Windows update feed: {ex.Message}"); }
-            if (beta != IncludeBetaUpdates) return;
             _canInstall = package == result.LatestVersion;
             _releaseUrl = result.ReleaseUrl.StartsWith(AppMetadata.ReleasesUrl + "/tag/", StringComparison.Ordinal)
                 ? result.ReleaseUrl : AppMetadata.ReleasesUrl;
@@ -75,7 +64,7 @@ public partial class MainShellViewModel
         }
         if (IsBusyOperation || IsResettingApp) return;
         if (!await HandleCloseRequestAsync(forceExit: true)) return;
-        WindowsUpdater.RequestInstall(IncludeBetaUpdates);
+        WindowsUpdater.RequestInstall();
         RequestForceApplicationExit?.Invoke();
     }
 }

@@ -237,6 +237,53 @@ namespace ServerPickerPlus.Preview
                 await vm.SelectGameCommand.ExecuteAsync(cs2);
                 await Task.Delay(250);
                 await CaptureAsync("04_dashboard_cs2.png");
+                await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Party);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.PartyDisplayName = "Avery";
+                    vm.Toasts.Clear();
+                });
+                await CaptureAsync("19_party_idle.png");
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.PartyActive = vm.PartyHost = vm.CanKickAll = true;
+                    vm.PartyCode = "ABC-234";
+                    vm.InviteLink = "serverpickerplus://join/ABC234";
+                    vm.PartySummary = "ABC-234   ·   3/12   ·   Host: Avery";
+                    vm.Members.Add(new("1", "Avery", true, false, false));
+                    vm.Members.Add(new("2", "Sam", false, false, true));
+                    vm.Members.Add(new("3", "Kai", false, true, true));
+                    vm.PingProgress = "CS2  ·  3/3 reported";
+                    vm.Recommendations = vm.AllServers.Take(5).Select((server, i) =>
+                    {
+                        int max = new[] { 120, 180, 162, 173, 196 }[i];
+                        server.PartyPingSummary = $"Party · {max} ms max";
+                        server.PartyPeak = $"{max} ms";
+                        string label = i switch
+                        {
+                            0 => "Best middle ground · All ≤ 120 ms",
+                            1 => "Best for majority · 2/3 ≤ 95 ms · Max 180 ms",
+                            4 => "Last resort · Max 196 ms",
+                            _ => $"Balanced · All ≤ {max} ms"
+                        };
+                        return new PartyCard(i + 1, server, label, max > 185,
+                            [new("Avery", i == 1 ? "95 ms" : "115 ms", false), new("Sam", "48 ms", false), new("Kai", $"{max} ms", max > 185)]);
+                    }).ToArray();
+                });
+                await CaptureAsync("20_party_overview.png");
+                await Dispatcher.UIThread.InvokeAsync(() => vm.ShowOptimal = true);
+                await CaptureAsync("21_party_optimal.png");
+                await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Servers);
+                await CaptureAsync("22_party_servers.png");
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.PartyActive = vm.PartyHost = vm.CanKickAll = vm.ShowOptimal = false;
+                    vm.Members.Clear();
+                    vm.Recommendations = [];
+                    vm.PartyCode = vm.InviteLink = vm.PartySummary = "";
+                    foreach (var server in vm.AllServers) server.PartyPingSummary = server.PartyPeak = "";
+                });
+
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
@@ -279,6 +326,8 @@ namespace ServerPickerPlus.Preview
 
                 // 7. Settings: Appearance & Audio
                 await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Settings);
+                await vm.SelectSettingsCategoryCommand.ExecuteAsync(SettingsCategory.General);
+                await CaptureAsync("23_settings_general.png");
                 await vm.SelectSettingsCategoryCommand.ExecuteAsync(SettingsCategory.Appearance);
                 await CaptureAsync("08_settings_appearance.png");
 
