@@ -106,7 +106,7 @@ dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.P
 
 ## Commit, PR, and Documentation Conventions
 - Use concise conventional commit messages (for example, `feat: add Linux support`, `fix: resolve server selection issue`, `docs: update installation instructions`, `chore: update dependencies`).
-- Keep pull request titles, release titles, and workflow names concise and descriptive, using consistent version formatting (`v1.0.0-beta.3` for tags, `ServerPicker+ v1.0 Beta 3` for titles).
+- Keep pull request titles, release titles, and workflow names concise and descriptive, using consistent version formatting (`v1.1.0` for tags, `ServerPicker+ v1.1.0` for titles).
 - Write documentation and release notes in plain, direct English with consistent capitalization, avoiding marketing language and unnecessary em dashes.
 - Maintain accurate attribution for upstream projects, contributors, and development assistance in Credits or Acknowledgments sections rather than in commit or PR prefixes.
 

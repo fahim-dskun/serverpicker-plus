@@ -28,26 +28,26 @@
   <text x="292" y="276" fill="#A3A3A3" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="34" font-weight="400">Now available</text>
   <text x="292" y="372" fill="#FFFFFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2">ServerPicker+</text>
   <!-- Editable Release Version Element -->
-  <text id="release-version" x="96" y="486" fill="#D4D4D4" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="60" font-weight="500">v1.0.0</text>
+  <text id="release-version" x="96" y="486" fill="#D4D4D4" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="60" font-weight="500">v1.1.0</text>
   <text x="96" y="556" fill="#8C8C8C" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="32" font-weight="400">Your game. Your servers. Your choice.</text>
 
   <!-- 4 Feature Highlight Pills -->
   <rect x="96" y="640" width="844" height="96" rx="14" fill="#0B0B0B" stroke="#242424" stroke-width="2" />
   <rect x="132" y="672" width="32" height="24" rx="4" stroke="#A3A3A3" stroke-width="2.5" />
   <path d="M142 704 H154" stroke="#A3A3A3" stroke-width="2.5" stroke-linecap="round" />
-  <text x="184" y="698" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Party sync</text>
+  <text x="184" y="698" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Live party pings</text>
 
   <rect x="980" y="640" width="844" height="96" rx="14" fill="#0B0B0B" stroke="#242424" stroke-width="2" />
   <polygon points="1018,672 1044,686 1030,692 1024,704" stroke="#A3A3A3" stroke-width="2.5" stroke-linejoin="round" />
-  <text x="1068" y="698" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Invite links</text>
+  <text x="1068" y="698" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Optimal Server</text>
 
   <rect x="96" y="762" width="844" height="96" rx="14" fill="#0B0B0B" stroke="#242424" stroke-width="2" />
   <path d="M134 800 L148 792 L162 800 L148 808 Z M134 812 L148 820 L162 812 M134 822 L148 830 L162 822" stroke="#A3A3A3" stroke-width="2.5" stroke-linejoin="round" />
-  <text x="184" y="820" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Host transfer</text>
+  <text x="184" y="820" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Kick and Kick All</text>
 
   <rect x="980" y="762" width="844" height="96" rx="14" fill="#0B0B0B" stroke="#242424" stroke-width="2" />
   <polyline points="1016,812 1026,812 1032,796 1038,824 1044,808 1052,808" stroke="#A3A3A3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-  <text x="1068" y="820" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Windows auto-updates</text>
+  <text x="1068" y="820" fill="#E5E5E5" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">One-click server selection</text>
 
   <!-- Footer -->
   <text x="96" y="996" fill="#787878" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="26" font-weight="500">Windows &amp; Linux</text>

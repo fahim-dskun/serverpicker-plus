@@ -32,9 +32,13 @@ jobs:
       - name: Install dependencies
         run: dotnet restore ServerPickerX.slnx
       - name: Build
-        run: dotnet build ServerPickerX.slnx --no-restore
+        run: dotnet build ServerPickerX.slnx --no-restore -warnaserror
       - name: Test (XUnit)
-        run: dotnet test ServerPickerX.Tests.slnx
+        run: dotnet test ServerPickerX.Tests.slnx -warnaserror
+      - name: Release build and tests
+        run: |
+          dotnet build ServerPickerX.Tests.slnx -c Release -warnaserror
+          dotnet test ServerPickerX.Tests.slnx -c Release --no-build
       - name: Exercise the live party with two simulated desktops
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-        run: dotnet test ServerPickerX.Tests.slnx -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_
+        run: dotnet test ServerPickerX.Tests.slnx -warnaserror -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_

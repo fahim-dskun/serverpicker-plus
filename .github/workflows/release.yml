@@ -19,7 +19,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Test the release build
-        run: dotnet test ServerPickerX.Tests/ServerPickerX.Tests.csproj -c Release
+        run: dotnet test ServerPickerX.Tests/ServerPickerX.Tests.csproj -c Release -warnaserror
       - name: Publish self-contained apps
         shell: pwsh
         run: |
@@ -32,7 +32,7 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
           # Avalonia locale dictionaries and Windows COM activation use runtime discovery.
           foreach ($rid in 'win-x64','linux-x64') {
-            dotnet publish $project -c Release -r $rid --self-contained true -o "publish/$rid" "-p:Version=$version" "-p:InformationalVersion=$version" -p:DebugType=None -p:PublishTrimmed=false
+            dotnet publish $project -c Release -warnaserror -r $rid --self-contained true -o "publish/$rid" "-p:Version=$version" "-p:InformationalVersion=$version" -p:DebugType=None -p:PublishTrimmed=false
           }
           Copy-Item RunServerPickerPlus.sh publish/linux-x64/
       - name: Build installer, portable zip and update feed
@@ -117,7 +117,10 @@ jobs:
           else
             edit_flags+=(--latest)
           fi
-          notes=../docs/RELEASE_NOTES_V1.0.md
+          notes=../docs/RELEASE_NOTES_V1.1.md
+          if [[ ! -f "$notes" ]] || ! grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
+            notes=../docs/RELEASE_NOTES_V1.0.md
+          fi
           if [[ ! -f "$notes" ]] || ! grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
             notes=../docs/RELEASE_NOTES_V1.0_BETA.md
           fi

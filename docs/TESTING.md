@@ -1,12 +1,12 @@
 # ServerPicker+ Verification & Testing Summary
 
-## 1. v1.0.0 release checks
+## 1. v1.1.0 release checks
 
 | Check | Command or workflow | Coverage |
 |---|---|---|
-| Desktop | `dotnet test ServerPickerX.Tests.slnx` | 106 tests, including Datapacket/cluster flag resolution, rule restoration, invite forwarding, and update checks |
-| Party server | `node --test party-worker/room.test.mjs` | 3 room tests |
-| Live party | `dotnet test ServerPickerX.Tests.slnx -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_` | Two simulated desktop clients against the deployed Worker |
+| Desktop | `dotnet test ServerPickerX.Tests.slnx` | 119 tests covering ranking, host controls, rule restoration, invite forwarding, settings and stable updates |
+| Party server | `node --test party-worker/room.test.mjs` | 7 room tests covering host permissions, hibernation, pings, cooldowns and cleanup |
+| Live party | `dotnet test ServerPickerX.Tests.slnx -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_` | Two simulated clients test shared pings, one-click apply, both kick paths, restoration and host transfer against the deployed Worker |
 | Packages | [Package and release](../.github/workflows/release.yml) | Release tests, Windows x64 installer, portable ZIP, update feed, full package, Linux x64 archive and checksums |
 
 > Automated unit tests use mocked `IWindowsFirewallPolicyAdapter`, `IProcessService`, and simulated network probes. Passing mocked tests alone do **not** verify live OS firewall behavior.

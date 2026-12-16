@@ -4,6 +4,20 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
+## [1.1.0] - 2026-12-16
+
+### Added
+
+- **Party → Optimal Server** compares up to five servers using the group's live pings. See the best middle ground, a majority pick and any high-ping trade-offs. Hosts can apply a pick in one click.
+- **Servers** shows the party's highest ping for each region. Hover over it to see each player's result. Pings refresh on joins, game changes and manual requests.
+- Hosts can kick one player or confirm **Kick All**. Removed players leave immediately and recover their pre-party firewall rules.
+
+### Changed
+
+- Party names are required. The app fills in your computer name unless you've saved a custom one.
+- Updates follow stable releases. The desktop app always connects to the built-in party service.
+- General and About have fewer controls. The project link, fork credit, logs and update checks remain available.
+
 ## [1.0.0] - 2026-12-14 (`ServerPicker+ v1.0`)
 
 ### Added

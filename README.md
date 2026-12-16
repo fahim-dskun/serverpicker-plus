@@ -5,14 +5,14 @@
   <br />
   <br />
 
-  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0">
-    <strong>Download ServerPicker+ v1.0.0 for Windows &amp; Linux (experimental)</strong>
+  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.1.0">
+    <strong>Download ServerPicker+ v1.1.0 for Windows &amp; Linux (experimental)</strong>
   </a>
 
   <br />
   <br />
 
-  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.0.0"><img src="https://img.shields.io/github/v/release/fahim-dskun/serverpicker-plus" alt="ServerPicker+ v1.0.0" /></a>
+  <a href="https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.1.0"><img src="https://img.shields.io/github/v/release/fahim-dskun/serverpicker-plus" alt="ServerPicker+ v1.1.0" /></a>
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-181818" alt="Supported Platforms: Windows and Linux" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/fahim-dskun/serverpicker-plus" alt="GPL-3.0 License" /></a>
   <a href=".github/workflows/build-and-test.yml"><img src="https://github.com/fahim-dskun/serverpicker-plus/actions/workflows/build-and-test.yml/badge.svg" alt="Build and Test" /></a>
@@ -36,6 +36,10 @@ These screenshots were taken in ServerPicker+'s preview mode, which uses simulat
 | Choose Your Game (Spotlight Hover) | CS2 Server Dashboard |
 | :---: | :---: |
 | ![Four-game selection screen in ServerPicker+ showing Counter-Strike 2, Deadlock, Marathon, THE FINALS, and CS2 Perfect World](docs/screenshots/03_game_picker_hovered.png) | ![CS2 server list in ServerPicker+ showing latency, packet loss, ping history, shared relay indicator, and firewall status pills](docs/screenshots/04_dashboard_cs2.png) |
+
+| Party overview | Optimal Server |
+| :---: | :---: |
+| ![Host controls and party members](docs/screenshots/20_party_overview.png) | ![Ranked servers with individual pings](docs/screenshots/21_party_optimal.png) |
 
 | Saved Presets Editor | Network Diagnostics & Safe Repair |
 | :---: | :---: |
@@ -98,18 +102,18 @@ ServerPicker+ keeps the core idea of [Server Picker X](https://github.com/FN-FAL
 
 ### Windows (10 / 11, 64-bit)
 
-**For automatic updates**, download [ServerPickerPlus-win-Setup.exe](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0/ServerPickerPlus-win-Setup.exe) and run it once. If you already use the ZIP, close the portable app first. Start the installed copy from now on.
+**For automatic updates**, download [ServerPickerPlus-win-Setup.exe](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.1.0/ServerPickerPlus-win-Setup.exe) and run it once. If you already use the ZIP, close the portable app first. Start the installed copy from now on.
 
-**To stay portable**, download [ServerPickerPlus-win-Portable.zip](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0/ServerPickerPlus-win-Portable.zip), extract the whole folder and run `ServerPickerPlus.exe`. Keep the DLLs and `ServerDefinitions.json` beside it. Portable builds tell you when an update is available.
+**To stay portable**, download [ServerPickerPlus-win-Portable.zip](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.1.0/ServerPickerPlus-win-Portable.zip), extract the whole folder and run `ServerPickerPlus.exe`. Keep the DLLs and `ServerDefinitions.json` beside it. Portable builds tell you when an update is available.
 
-Windows builds are unsigned. SmartScreen may show an unknown publisher warning. Before opening either download, run `Get-FileHash .\ServerPickerPlus-win-Setup.exe` in PowerShell (substitute the ZIP filename if needed) and compare the result with [SHA256SUMS.txt](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0/SHA256SUMS.txt). The app asks for administrator access to manage its Windows Firewall rules.
+Windows builds are unsigned. SmartScreen may show an unknown publisher warning. Before opening either download, run `Get-FileHash .\ServerPickerPlus-win-Setup.exe` in PowerShell (substitute the ZIP filename if needed) and compare the result with [SHA256SUMS.txt](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.1.0/SHA256SUMS.txt). The app asks for administrator access to manage its Windows Firewall rules.
 
 ### Linux (64-bit, `iptables`, Experimental)
 
 > I primarily use Windows, so I haven't been able to test the Linux build across different distributions and desktop environments. Linux support is experimental. If you run into issues on Linux, please open an issue or pull request.
 
-1. Download [ServerPickerPlus-v1.0.0-linux-x64.tar.gz](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0/ServerPickerPlus-v1.0.0-linux-x64.tar.gz).
-2. Compare its `sha256sum` output with [SHA256SUMS.txt](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.0.0/SHA256SUMS.txt).
+1. Download [ServerPickerPlus-v1.1.0-linux-x64.tar.gz](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.1.0/ServerPickerPlus-v1.1.0-linux-x64.tar.gz).
+2. Compare its `sha256sum` output with [SHA256SUMS.txt](https://github.com/fahim-dskun/serverpicker-plus/releases/download/v1.1.0/SHA256SUMS.txt).
 3. Extract the archive (`tar -xzf ServerPickerPlus-v*-linux-x64.tar.gz` in a directory containing one archive), keeping `ServerPickerPlus`, `libHarfBuzzSharp.so`, `libSkiaSharp.so`, `ServerDefinitions.json`, and `RunServerPickerPlus.sh` together.
 4. Make the launcher script executable and run it:
    ```bash
@@ -137,37 +141,35 @@ Windows builds are unsigned. SmartScreen may show an unknown publisher warning. 
 
 ## Playing with a party
 
-Pick a game and open **Party** in the sidebar. Check your display name before connecting. It starts with your OS username and other players can see it. Choose **Create Party** and share the code or invite link privately. Anyone with the code can join until all 12 spots are taken.
+Pick a game and open **Party** in the sidebar. Check your display name before connecting. A name is required. It starts with your computer name unless you saved a custom one. Everyone in the room can see it. Choose **Create Party** and share the code or invite link privately. Anyone with the code can join until all 12 spots are taken.
 
 - Paste a code like `ABC-234` or a link like `serverpickerplus://join/ABC234`. Clicking a link opens the Party panel in the running app or starts it. Choose **Join Party** to let the host change your ServerPicker+ rules.
 - The host's applied blocks sync when you join. Checking rows alone changes nothing. Block, unblock, use a single server or apply a preset to share the resulting selection. Each player resolves the relay IDs locally.
 - **Pause Sync** keeps you in the room and lets you edit local rules. **Resume Sync** applies the latest selection. The host can choose **Make Host** and confirm. When the host leaves, the longest-connected remaining player takes over. A lost connection gives the host 15 seconds to reconnect.
-- Leaving, disconnecting permanently or exiting cleanly restores your pre-party rules. This also undoes edits made while paused. Minimizing to the tray keeps the session active. The snapshot lives in memory. After a crash, check **Settings > Recovery** for leftover rules.
+- Hosts can choose **Kick** beside a player or confirm **Kick All** to remove everyone else. Removed players disconnect without retrying.
+- Leaving, being kicked, disconnecting permanently or exiting cleanly restores your pre-party rules. This also undoes edits made while paused. Minimizing to the tray keeps the session active. The snapshot lives in memory. After a crash, check **Settings > Recovery** for leftover rules.
 
 The Windows app registers links for your account on startup. On Linux, launch the script once in your desktop session with `xdg-mime` available. If the browser or chat app blocks custom links, paste the code in **Party**.
 
-### Running your own party server
+### Finding a server together
 
-The default is `wss://serverpicker-party.fahimzzmn93.workers.dev`. Everyone in a self-hosted party must use the same trusted address under **Settings > General > Party server**. Clear that field to restore the default.
+Open **Party → Optimal Server** to see up to five choices. Players share their measured times for each relay cluster. No relay addresses or firewall commands are sent. Results refresh when someone joins or the host changes games. Anyone can select **Refresh Party Pings** once every seven seconds per room. After 12 seconds, the list uses the reports it has and names anyone still missing.
 
-With Node 24 and npm, run these commands from the repository root.
+- **Best middle ground** minimizes the highest ping. Ties go to the lower average, then the smaller spread.
+- **Best for majority** favors a strict majority while keeping every reporting player at or below 185 ms. With five or more reports, a **Squad pick** can take this slot if everyone except one player gets 110 ms or less and the slower player stays within 200 ms.
+- The list skips timeouts and avoids pings above 200 ms. If no shared option meets that limit, the best reachable server gets a high-ping warning.
 
-```sh
-cd party-worker
-npm install
-npm test
-npx wrangler login
-npm run deploy
-npm run smoke -- wss://serverpicker-party.YOUR-SUBDOMAIN.workers.dev
-```
+Hosts can select **Apply Server** to keep only that cluster open. This uses the same rule changes as **Use Only This Server**. On **Servers**, hover over the party maximum below each server name for individual results. Solo play keeps the usual layout.
 
-Wrangler creates the SQLite-backed PartyRoom binding. For a local test, run `npm run dev` and then `npm run smoke` in a second terminal in the same directory. Use `ws://127.0.0.1:8787` in both clients. Plain WebSockets are limited to loopback.
+### Party service
+
+The desktop app connects to `wss://serverpicker-party.fahimzzmn93.workers.dev`. For local Worker development, run `npm install` and `npm run dev` in `party-worker` with Node 24. Run `npm test` and `npm run smoke` there in another terminal.
 
 ### Updates
 
 The installed Windows app uses Velopack. Choose **Download & Restart** to install an update. Portable Windows and Linux builds show **Open Releases** so you can download and replace the files yourself.
 
-**Settings > General** shows your version, a manual check, startup checks and **Include Beta Updates**. Beta builds include prereleases by default. Stable builds skip them unless you opt in.
+ServerPicker+ checks for stable releases only. Set **Check for Updates on Startup** in **Settings → General**. Open **Settings → About** for your version or a manual update check.
 
 ## Frequently asked questions
 
@@ -251,7 +253,7 @@ Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/pub
 
 ## Release builds
 
-Pushes to `develop` run the desktop and Worker tests, exercise two clients against the deployed party service and build both packages. After merging to `main`, push an annotated version tag or use **Actions > Tag a release** with the exact version (for example, `v1.0.0`). Only version tags publish releases. The workflow checks the downloads against `SHA256SUMS.txt`. Velopack builds a full package and can produce deltas once a previous feed exists.
+Pushes to `develop` run the desktop and Worker tests, exercise two clients against the deployed party service and build both packages. After merging to `main`, push an annotated version tag or use **Actions > Tag a release** with the exact version (for example, `v1.1.0`). Only version tags publish releases. The workflow checks the downloads against `SHA256SUMS.txt`. Velopack builds a full package and can produce deltas once a previous feed exists.
 
 ## Credits
 
