@@ -21,6 +21,8 @@
 
 # ServerPicker+
 
+Testing [v1.2](https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2)? Download it manually to try the new controls and [routing preview](#routing-preview). The downloads below are for stable v1.1.0.
+
 Games like Counter-Strike 2 and Deadlock don't let you pick a specific matchmaking region out of the box. That gets annoying fast when you queue late at night into faraway servers, or when you play with friends in different regions and matchmaking keeps dropping everyone on a server that only works well for one person.
 
 ServerPicker+ lets you block or allow game relay regions on your PC from one window. It is a fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by [FN-FAL113](https://github.com/FN-FAL113), with an updated Avalonia interface, custom presets, latency sparklines, network diagnostics, scoped firewall cleanup, and optional UI audio.
@@ -90,7 +92,7 @@ Valve's games route traffic through public SDR relay points rather than exposing
 ServerPicker+ keeps the core idea of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) (cross-platform Windows/Linux blocking, ping and packet-loss checks, server clustering, presets, localization, and SDR support) and reworks the desktop interface and firewall safety layer on top of it.
 
 - **Themes and layout**: Starts in True OLED Black with 6 extra themes (Normal Dark, Light Mode, Amethyst Purple, Cobalt Blue, Emerald Forest, and Crimson Ember) under **Settings -> Appearance**, a four-game picker at launch, a left navigation rail, and an optional 4-step Quick Start tutorial.
-- **Faster server actions**: Checking a row selects it without immediately touching your firewall. Use **Block Selected**, **Unblock Selected**, **Block All (This Game)**, **Unblock All (This Game)**, or right-click any row for **Only use this server (block others)**, ping, or pin.
+- **Server selection** keeps checked rows separate from applied rules. Use the bottom bar to apply them.
 - **Presets and dashboard switcher**: Save selections as Allow-list or Block-list presets with a live count preview, import or export JSON backups, get warned about unsaved edits, and switch presets straight from the top-right **Presets** menu (including **Low-Ping Preset (Auto)**).
 - **Server metrics**: Shows best latency, packet loss, a recent latency sparkline, **Low Ping** badges, **Shared Relay** badges when games share relay IPs, and Comfortable/Compact row density.
 - **UI audio and tray behavior**: Optional synthesized PCM sound cues (`30%` default volume, mute toggle, `winmm` on Windows and `pw-play`/`paplay`/`aplay` on Linux), close-to-tray support, and startup warnings if leftover rules from an earlier session or Server Picker X are active.
@@ -134,8 +136,8 @@ Windows builds are unsigned. SmartScreen may show an unknown publisher warning. 
 2. Wait for ping and firewall checks to finish, or click **Refresh**.
 3. Click rows to select them (selecting a row only checks its box; it does not touch your firewall yet).
 4. Apply changes with the bottom bar, the **Presets** menu, or right-click:
-   - Click **Block Selected** to skip specific regions, or **Block All (This Game)** and unblock only what you want.
-   - Right-click a server and choose **Only use this server (block others)** to keep a single region open.
+   - **Use Selected** allows checked regions and blocks the rest for this game. **Toggle Selected** opens blocked rows and blocks open or partially blocked rows.
+   - Right-click a checked row for **Only use selected servers (Block Others)**. On an unchecked row, the same action selects and opens just that region.
    - Select 2 or 3 preferred servers, click **+ Save as Preset**, leave **Selected servers are ALLOWED** checked, and click **Save & Apply**.
    - Click **Unblock All (This Game)** or pick **Unblock and Exit** on close to return to normal.
 
@@ -159,7 +161,25 @@ Open **Party → Optimal Server** to see up to five choices. Players share their
 - **Best for majority** favors a strict majority while keeping every reporting player at or below 185 ms. With five or more reports, a **Squad pick** can take this slot if everyone except one player gets 110 ms or less and the slower player stays within 200 ms.
 - The list skips timeouts and avoids pings above 200 ms. If no shared option meets that limit, the best reachable server gets a high-ping warning.
 
-Hosts can select **Apply Server** to keep only that cluster open. This uses the same rule changes as **Use Only This Server**. On **Servers**, hover over the party maximum below each server name for individual results. Solo play keeps the usual layout.
+Hosts can check several picks and apply the selection together. **Use Only** opens just one. Hover over the party maximum on **Servers** for individual results. Reports include an optional list of routed cluster IDs. Older clients send only latency.
+
+## Routing preview
+
+Open **Routing → Start Monitoring** with the game selected. Windows checks UDP endpoints for the selected game's process using ETW. Linux checks refreshed UDP entries in conntrack, which cannot identify the process. Ingress is inferred from traffic to the official Valve relay list. ICMP probes may be filtered and measure relay health, not in-game packet loss. On Windows the monitor can also read new lines in an existing CS2 or Deadlock console log when the command line in the log confirms `-condebug`.
+
+**Reroute Away From This Relay** adds a temporary outbound UDP block for the current POP. It requires clean replies from two other unblocked POPs. Without a new flow, the app releases the block after five seconds. Stopping monitoring, leaving Routing or losing the flow also releases it. Auto-reroute starts off and looks for at least ten seconds of degradation. A switch can interrupt play. Try a practice match first.
+
+### Compare paths on Linux
+
+Install `wireguard-tools`, `iproute2`, `iptables` and `conntrack`. Between matches, import up to six single-peer IPv4 WireGuard profiles, including compatible WARP profiles. **Compare & Use Best** temporarily routes open POPs through each profile in turn. It samples one relay per POP ten times. A profile must save at least 8 ms by default or reduce measured loss by at least one percentage point. Slower or lossier paths stay direct. Ten probes give a rough loss estimate in 10-point increments.
+
+The app rebuilds each profile in memory, ignoring DNS, scripts and imported routes. It passes keys to `wg` over standard input. Routes and peer AllowedIPs use individual /32 addresses from Valve's SDR response for the chosen game. All processes contacting those exact IPs share the path. Other destinations keep their existing routes. Applied winners follow local and party firewall changes. Disconnect, switch games or leave the party to discard the profiles. After a crash use **Settings → Recovery → Reset Temporary Routes and Adapters**.
+
+Windows tunnel creation is locked pending independent verification of the driver's WHQL status. The app checks for the installed WARP CLI and leaves its settings alone. A consumer connect command cannot guarantee an approved Include-only policy.
+
+### Your own relay
+
+Review [setup-wireguard-relay.sh](tools/setup-wireguard-relay.sh) before running it as root on a fresh Ubuntu VM. For CS2, run `sudo bash tools/setup-wireguard-relay.sh YOUR_PUBLIC_IPV4 730`. Replace 730 with 1422450 for Deadlock, 3065800 for Marathon or 2073850 for THE FINALS. The script installs packages, enables IPv4 forwarding, adjusts UDP buffers and starts a WireGuard service on UDP 51820. Allow that port from your client IP in the VM and cloud firewalls. Transfer `/root/serverpicker.conf` privately and import it on Linux. Keep one key per player. The script doesn't log traffic. System and cloud logs are separate. The allowed IP list is a snapshot, so check it when Valve changes the catalog. Stop the service with `sudo systemctl disable --now wg-quick@spprelay`.
 
 ### Party service
 
@@ -169,7 +189,7 @@ The desktop app connects to `wss://serverpicker-party.fahimzzmn93.workers.dev`. 
 
 The installed Windows app uses Velopack. Choose **Download & Restart** to install an update. Portable Windows and Linux builds show **Open Releases** so you can download and replace the files yourself.
 
-ServerPicker+ checks for stable releases only. Set **Check for Updates on Startup** in **Settings → General**. Open **Settings → About** for your version or a manual update check.
+Stable updates are the default. In v1.2, turn on **Settings → General → Include Beta Updates** for GitHub pre-releases. The next check uses the new setting. After a maintainer promotes a release, it becomes eligible for stable users on their next check.
 
 ## Frequently asked questions
 
@@ -183,7 +203,7 @@ It can prevent matches on faraway or poorly routed relays, but it cannot speed u
 Editing Windows Firewall rules and Linux `iptables` rules requires elevated privileges. ServerPicker+ never touches game files and only manages its own tagged firewall rules.
 
 **Is ServerPicker+ a VPN?**
-No. It does not tunnel or route your traffic through third-party servers.
+By default the app uses your existing network. On Linux you can explicitly compare and use WireGuard profiles for Valve relay addresses.
 
 **What if matchmaking takes too long or fails to confirm a match?**
 You likely blocked too many nearby regions. Unblock one or two nearby backup regions, or click **Unblock All (This Game)**.
@@ -253,7 +273,7 @@ Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/pub
 
 ## Release builds
 
-Pushes to `develop` run the desktop and Worker tests, exercise two clients against the deployed party service and build both packages. After merging to `main`, push an annotated version tag or use **Actions > Tag a release** with the exact version (for example, `v1.1.0`). Only version tags publish releases. The workflow checks the downloads against `SHA256SUMS.txt`. Velopack builds a full package and can produce deltas once a previous feed exists.
+Pushes to `develop` test both platforms and build the packages. To publish a testing build, run **Tag a release** on `develop` with the short tag (for example, `v1.2`). The workflow compares it with `1.2.0`, packs the normalized version, verifies the uploaded checksums and marks the release as a GitHub pre-release. Promotion is manual.
 
 ## Credits
 

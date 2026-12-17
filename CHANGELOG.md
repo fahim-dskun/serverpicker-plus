@@ -4,6 +4,14 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
+## [v1.2] - 2026-12-16 · Pre-release
+
+- **Use Selected** keeps all checked servers open. **Toggle Selected** flips individual rows. Right-click a checked row to use the whole selection.
+- Party hosts can apply several recommended servers together. Ping reports can show which clusters use a split route.
+- The new **Routing** view monitors Valve relay traffic, estimates jitter and loss and can temporarily block a degraded relay. Automatic failover is off by default.
+- Linux builds can compare single-peer WireGuard profiles. Windows tunneling and automatic WARP switching remain disabled.
+- **Include Beta Updates** follows GitHub's pre-release flag. The updater treats `v1.2` and `v1.2.0` as the same version.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

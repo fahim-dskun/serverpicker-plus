@@ -99,6 +99,13 @@ dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.P
 - Velopack must run before Avalonia. Keep the per-user updater in the unelevated launcher. The elevated window returns its update choice on exit. Portable and Linux builds open GitHub Releases. The release workflow reads the vpk tool version from the app's Velopack reference.
 - Work on `develop`. Review the packaging run and checksums before merging. Leave the merge and version tag to the maintainer. Only a version tag publishes assets.
 
+## Routing and release checks
+
+- Accept only exact IPv4 relay addresses from Valve's HTTPS catalog for a supported app ID. Never accept routes from profiles, chat, room data or custom server URLs. Never run imported commands or persist private keys.
+- Windows monitoring uses the kernel network ETW provider and limited process image queries. Linux uses read-only conntrack. Keep driver loading and automatic WARP switching disabled unless certification and exact split scope are verified.
+- Test native Linux route changes only inside an isolated network namespace. Keep the two-alternative guard and five-second rollback independent of probe timing. Temporary rules stay separate from party and preset snapshots.
+- For v1.2 use develop, source 1.2.0 and annotated tag v1.2. Verify both GitHub feeds and the Latest pointer. Stable promotion is a separate maintainer action.
+
 ## Other Instructions
 - If you are unsure how to do something, use `gh_grep` tools to search code examples from GitHub or use `context7` tools to search for project/code documentations
 - To prevent reasoning loops, follow these strict rules:
@@ -106,7 +113,7 @@ dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.P
 
 ## Commit, PR, and Documentation Conventions
 - Use concise conventional commit messages (for example, `feat: add Linux support`, `fix: resolve server selection issue`, `docs: update installation instructions`, `chore: update dependencies`).
-- Keep pull request titles, release titles, and workflow names concise and descriptive, using consistent version formatting (`v1.1.0` for tags, `ServerPicker+ v1.1.0` for titles).
+- Keep pull request titles, release titles, and workflow names concise and descriptive, using consistent version formatting (`v1.2` for tags, `ServerPicker+ v1.2` for titles).
 - Write documentation and release notes in plain, direct English with consistent capitalization, avoiding marketing language and unnecessary em dashes.
 - Maintain accurate attribution for upstream projects, contributors, and development assistance in Credits or Acknowledgments sections rather than in commit or PR prefixes.
 
