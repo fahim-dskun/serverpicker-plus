@@ -61,6 +61,7 @@ namespace ServerPickerX.Models
         [ObservableProperty]
         private IReadOnlyList<long> pingHistory = [];
 
+        [ObservableProperty] private string routeSummary = "";
         [ObservableProperty] private string partyPingSummary = "";
         [ObservableProperty] private string partyPingDetails = "";
         [ObservableProperty] private string partyPeak = "";

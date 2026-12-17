@@ -178,13 +178,44 @@ namespace ServerPickerX.Tests.ViewModels
             vm.PartyDisplayName = "  Dskun  ";
             Assert.True(vm.JoinPartyCommand.CanExecute(null));
             Assert.True(vm.CreatePartyCommand.CanExecute(null));
-            foreach (var query in new[] { "include beta updates", "party server", "upstream", "third-party dependencies" })
+            foreach (var query in new[] { "party server", "upstream", "third-party dependencies" })
             {
                 vm.SettingsSearchText = query;
                 Assert.Equal("No matching setting section", vm.SettingsSearchHint);
             }
+            vm.SettingsSearchText = "include beta updates";
+            Assert.Equal("Jumped to General", vm.SettingsSearchHint);
             vm.SettingsSearchText = "updates on startup";
             Assert.Equal("Jumped to General", vm.SettingsSearchHint);
+        }
+
+        [Fact]
+        public async Task DashboardSelectionAndContextMenuRespectCheckedRows()
+        {
+            var (vm, _, settings, _) = CreateShell();
+            await vm.InitializeAsync(initialGameId: "cs2");
+            var a = vm.AllServers[0];
+            var b = vm.AllServers[1];
+            var c = vm.AllServers[2];
+            a.IsSelected = b.IsSelected = true;
+            await vm.UseSelectedCommand.ExecuteAsync(null);
+            Assert.Equal(2, vm.UnblockedServerCount);
+            Assert.Equal(ServerFirewallState.Blocked, c.FirewallState);
+            b.IsSelected = false;
+            c.IsSelected = true;
+            await vm.ToggleSelectedCommand.ExecuteAsync(null);
+            Assert.Equal(ServerFirewallState.Unblocked, b.FirewallState);
+            Assert.Equal(ServerFirewallState.Unblocked, c.FirewallState);
+            Assert.Equal(ServerFirewallState.Blocked, a.FirewallState);
+            await vm.UseOnlyThisServerCommand.ExecuteAsync(a);
+            Assert.Equal(2, vm.UnblockedServerCount);
+            Assert.Equal(ServerFirewallState.Blocked, b.FirewallState);
+            await vm.UseOnlyThisServerCommand.ExecuteAsync(b);
+            Assert.Equal(1, vm.UnblockedServerCount);
+            Assert.True(b.IsSelected);
+            Assert.False(c.IsSelected);
+            vm.IncludeBetaUpdates = true;
+            Assert.True(settings.IncludeBetaUpdates);
         }
 
         [Fact]
@@ -201,6 +232,12 @@ namespace ServerPickerX.Tests.ViewModels
             var published = wire.Sent.Last(s => s["type"]!.ToString() == "state_update");
             Assert.Equal(vm.AllServers.Count - 1, published["blockedClusterIds"]!.AsArray().Count);
             Assert.DoesNotContain(await rules.GetOwnedRulesAsync(), r => r.ServerKey == "fra");
+            vm.Recommendations[0].Selected = vm.Recommendations[1].Selected = true;
+            Assert.True(vm.HasPartyPicks);
+            await vm.ApplyPartyPicksCommand.ExecuteAsync(null);
+            var ids = wire.Sent.Last(s => s["type"]!.ToString() == "state_update")["blockedClusterIds"]!.AsArray();
+            Assert.Equal(vm.AllServers.Count - 2, ids.Count);
+            Assert.DoesNotContain(ids, x => x!.ToString() is "fra" or "lax");
             Assert.True(vm.CanKickAll);
             await vm.KickCommand.ExecuteAsync(vm.Members.Single(m => !m.IsHost));
             Assert.Equal("other", wire.Sent.Last(s => s["type"]!.ToString() == "kick")["targetMemberId"]!.ToString());
@@ -277,7 +314,7 @@ namespace ServerPickerX.Tests.ViewModels
                 host.CreatePartyCommand.Execute(null);
                 await WaitForAsync(() => host.PartyHost && host.CanEditRules);
                 lax.IsSelected = true;
-                await host.BlockSelectedCommand.ExecuteAsync(null);
+                await host.ToggleSelectedCommand.ExecuteAsync(null);
                 peer.InviteInput = host.InviteLink;
                 peer.JoinPartyCommand.Execute(null);
                 await WaitForAsync(() => peer.PartyActive && peer.BlockedServerCount == 1 && fra.FirewallState == ServerFirewallState.Unblocked);
@@ -489,29 +526,29 @@ namespace ServerPickerX.Tests.ViewModels
             await vm.SelectGameAsync(vm.PrimaryGames.First(g => g.Id == "cs2"));
 
             Assert.True(vm.ShowDashboardCounters);
-            Assert.False(vm.CanBlockSelected);
-            Assert.False(vm.CanUnblockSelected);
+            Assert.False(vm.CanUseSelected);
+            Assert.False(vm.CanToggleSelected);
             Assert.True(vm.CanUnblockAll);
-            Assert.False(vm.BlockSelectedCommand.CanExecute(null));
-            Assert.False(vm.UnblockSelectedCommand.CanExecute(null));
+            Assert.False(vm.ToggleSelectedCommand.CanExecute(null));
+            Assert.False(vm.UseSelectedCommand.CanExecute(null));
             Assert.True(vm.UnblockAllCommand.CanExecute(null));
 
             vm.FilteredServers[0].IsSelected = true;
-            Assert.True(vm.CanBlockSelected);
-            Assert.True(vm.CanUnblockSelected);
-            Assert.True(vm.BlockSelectedCommand.CanExecute(null));
-            Assert.True(vm.UnblockSelectedCommand.CanExecute(null));
+            Assert.True(vm.CanUseSelected);
+            Assert.True(vm.CanToggleSelected);
+            Assert.True(vm.ToggleSelectedCommand.CanExecute(null));
+            Assert.True(vm.UseSelectedCommand.CanExecute(null));
 
             vm.IsBusyOperation = true;
-            Assert.False(vm.CanBlockSelected);
-            Assert.False(vm.CanUnblockSelected);
+            Assert.False(vm.CanUseSelected);
+            Assert.False(vm.CanToggleSelected);
             Assert.False(vm.CanUnblockAll);
-            Assert.False(vm.BlockSelectedCommand.CanExecute(null));
+            Assert.False(vm.ToggleSelectedCommand.CanExecute(null));
 
             vm.IsBusyOperation = false;
             vm.ServersLoadError = "Simulated fetch failure";
             Assert.False(vm.ShowDashboardCounters);
-            Assert.False(vm.CanBlockSelected);
+            Assert.False(vm.CanUseSelected);
             Assert.False(vm.CanUnblockAll);
         }
 
@@ -781,7 +818,7 @@ namespace ServerPickerX.Tests.ViewModels
 
             ServerModel target = vm.AllServers[0];
             target.IsSelected = true;
-            await vm.BlockSelectedCommand.ExecuteAsync(null);
+            await vm.ToggleSelectedCommand.ExecuteAsync(null);
             Assert.Equal(ServerFirewallState.Blocked, target.FirewallState);
 
             vm.ActivePresetName = "Some Previous Preset";

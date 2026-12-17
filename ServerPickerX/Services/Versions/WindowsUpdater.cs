@@ -12,33 +12,36 @@ namespace ServerPickerX.Services.Versions;
 
 internal static class WindowsUpdater
 {
-    private const int InstallStable = 41;
+    private const int InstallStable = 41, InstallBeta = 42;
     private const string ChildFlag = "--firewall-ui";
     internal static bool HasLauncher { get; private set; }
     internal static bool Failed { get; private set; }
     internal static int ExitCode { get; private set; }
 
-    private static UpdateManager? Manager()
+    internal static GithubSource Source(bool beta, IFileDownloader? downloader = null) =>
+        new GithubSource(AppMetadata.RepositoryUrl, null, prerelease: beta, downloader);
+
+    private static UpdateManager? Manager(bool beta)
     {
         if (!OperatingSystem.IsWindows()) return null;
         string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             AppMetadata.ExecutableName, "current");
         if (!Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory).Equals(root, StringComparison.OrdinalIgnoreCase))
             return null;
-        var manager = new UpdateManager(new GithubSource(AppMetadata.RepositoryUrl, null, prerelease: false));
+        var manager = new UpdateManager(Source(beta));
         return manager.IsInstalled && !manager.IsPortable ? manager : null;
     }
 
-    public static async Task<string?> AvailableAsync()
+    public static async Task<string?> AvailableAsync(bool beta)
     {
         if (!HasLauncher) return null;
-        var manager = Manager();
+        var manager = Manager(beta);
         if (manager?.IsInstalled != true) return null;
         var update = await manager.CheckForUpdatesAsync();
         return update?.TargetFullRelease.Version.ToString();
     }
 
-    public static void RequestInstall() => ExitCode = InstallStable;
+    public static void RequestInstall(bool beta) => ExitCode = beta ? InstallBeta : InstallStable;
 
     // The original desktop process owns installation. Only the firewall UI needs UAC.
     public static bool Launch(ref string[] args)
@@ -64,11 +67,11 @@ internal static class WindowsUpdater
             using var child = Process.Start(start);
             if (child == null) return true;
             child.WaitForExit();
-            if (child.ExitCode == InstallStable)
+            if (child.ExitCode is InstallStable or InstallBeta)
             {
                 try
                 {
-                    InstallAsync().GetAwaiter().GetResult();
+                    InstallAsync(child.ExitCode == InstallBeta).GetAwaiter().GetResult();
                 }
                 catch (Exception ex)
                 {
@@ -85,9 +88,9 @@ internal static class WindowsUpdater
         return true;
     }
 
-    private static async Task InstallAsync()
+    private static async Task InstallAsync(bool beta)
     {
-        var manager = Manager();
+        var manager = Manager(beta);
         if (Environment.IsPrivilegedProcess || manager?.IsInstalled != true)
             throw new InvalidOperationException("Start ServerPicker+ from the installed shortcut.");
         var update = await manager.CheckForUpdatesAsync() ?? throw new IOException("No update available.");

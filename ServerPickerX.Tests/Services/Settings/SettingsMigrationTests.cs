@@ -52,6 +52,12 @@ namespace ServerPickerX.Tests.Services.Settings
             string saved = await File.ReadAllTextAsync(path);
             Assert.DoesNotContain("party_server", saved);
             Assert.DoesNotContain("include_beta_updates", saved);
+            Assert.False(settings.IncludeBetaUpdates);
+            settings.IncludeBetaUpdates = true;
+            await settings.SaveSettingsAsync();
+            var reloaded = new JsonSetting(path);
+            await reloaded.LoadSettingsAsync();
+            Assert.True(reloaded.IncludeBetaUpdates);
             await File.WriteAllTextAsync(path, System.Text.Json.JsonSerializer.Serialize(new
             {
                 schema_version = 2, party_display_name = Environment.UserName

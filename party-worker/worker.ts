@@ -7,7 +7,7 @@ type Member = {
     expires: number;
     displayName?: string;
     syncPaused: boolean;
-    report?: { round: number; at: number; pings: Record<string, number | null> };
+    report?: { via?: string; round: number; at: number; pings: Record<string, number | null> };
 };
 
 type Selection = {
@@ -143,7 +143,11 @@ export class PartyRoom extends DurableObject {
             }
             // Keep each hibernation attachment under 2 KiB, including the member and token.
             if (JSON.stringify(pings).length > 1400) return error("Ping report too large");
-            member.report = { round: room.round ?? 0, at: Date.now(), pings };
+            // At most 96 extra bytes in the hibernation attachment. Never trust a
+            // client to supply another member's route or arbitrary display text.
+            const ids = new Set(Array.isArray(msg.routed) ? msg.routed.slice(0, 96) : []);
+            const via = Object.keys(pings).map(id => ids.has(id) && pings[id] != null ? "1" : "0").join("");
+            member.report = { round: room.round ?? 0, at: Date.now(), pings, via };
             this.broadcast(this.snapshot());
         } else if (room.hostId !== member.id) {
             return error("Only the host can do that");
@@ -205,7 +209,13 @@ export class PartyRoom extends DurableObject {
         const pings = Object.fromEntries([...this.peers.values()]
             .filter(m => m.displayName && m.report?.round === round)
             .map(m => [m.id, m.report!.pings]));
-        return { type: "party_pings_update", gameId: room.state?.gameId, round, pings };
+        const routed: Record<string, string[]> = Object.create(null);
+        for (const m of this.peers.values()) {
+            if (pings[m.id] && m.report?.via?.includes("1"))
+                routed[m.id] = Object.keys(pings[m.id]).filter((_, i) => m.report!.via![i] === "1");
+        }
+        return { type: "party_pings_update", gameId: room.state?.gameId, round, pings,
+            ...(Object.keys(routed).length ? { routed } : {}) };
     }
 
     private refresh() {

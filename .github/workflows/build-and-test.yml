@@ -15,6 +15,16 @@ jobs:
         with:
           node-version: 24
       - run: node --test party-worker/room.test.mjs
+      - run: bash -n tools/setup-wireguard-relay.sh
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify WireGuard routes in an isolated network namespace
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y wireguard-tools
+          dotnet build ServerPickerX.Tests.slnx -warnaserror -p:DefineConstants=ROUTE_LIVE
+          sudo unshare --net --mount --propagation private bash -c 'mount -t sysfs sysfs /sys && ip link set lo up && exec "$1" vstest ServerPickerX.Tests/bin/Debug/net10.0/ServerPickerX.Tests.dll --Tests:NativeRouteSmoke' bash "$(command -v dotnet)"
       - name: Check deployed party endpoint
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         run: node party-worker/smoke.mjs wss://serverpicker-party.fahimzzmn93.workers.dev
@@ -39,6 +49,8 @@ jobs:
         run: |
           dotnet build ServerPickerX.Tests.slnx -c Release -warnaserror
           dotnet test ServerPickerX.Tests.slnx -c Release --no-build
+      - name: Verify read-only ETW startup and shutdown
+        run: dotnet test ServerPickerX.Tests.slnx -warnaserror -p:DefineConstants=ROUTE_LIVE --filter FullyQualifiedName~NativeRouteSmoke
       - name: Exercise the live party with two simulated desktops
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         run: dotnet test ServerPickerX.Tests.slnx -warnaserror -p:DefineConstants=PARTY_LIVE --filter FullyQualifiedName~LiveParty_

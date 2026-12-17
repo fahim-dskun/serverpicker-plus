@@ -41,11 +41,11 @@ try {
     assert.match((await peer.next("error")).message, /host/);
     await peer.next("roster_update");
     await peer.next("refresh_pings");
-    peer.publish({ type: "ping_update", gameId: "cs2", pings: { sea: 89, tyo: null, unknown: 13 } });
+    peer.publish({ type: "ping_update", gameId: "cs2", pings: { sea: 89, tyo: null, unknown: 13 }, routed: ["sea", "tyo", "unknown"] });
     async function expectReport(ws, id) {
         while (true) {
             const frame = await ws.next("party_pings_update");
-            if (frame.pings[id]) return frame.pings[id];
+            if (frame.pings[id]) { assert.deepEqual(frame.routed[id], ["sea"]); return frame.pings[id]; }
         }
     }
     assert.deepEqual(await expectReport(host, peer.member.id), { sea: 89, tyo: null });

@@ -11,7 +11,7 @@ namespace ServerPickerX.Converters
     {
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            string str = value as string ?? string.Empty;
+            string str = (value as string ?? string.Empty).Split('·')[0];
             if (double.TryParse(str.Replace("ms", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(), NumberStyles.Any, culture, out double val))
             {
                 if (val <= 75) return ResolveBrush("SemanticGreenBrush", Brushes.LimeGreen);

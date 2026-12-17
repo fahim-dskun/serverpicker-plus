@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ServerPickerX.Models;
+using ServerPickerX.Services.Routing;
+
+namespace ServerPickerX.ViewModels;
+
+public sealed record RouteResult(string Pop, string Comparison, string Path);
+
+public partial class MainShellViewModel
+{
+    private readonly SplitRoutes _routes = new();
+    private readonly List<WireProfile> _profiles = [];
+    private readonly Dictionary<Pop, (WireProfile Profile, Quality Sample)> _winners = [];
+    private CancellationTokenSource? _watch, _hold, _trial;
+    private Task _monitorTask = Task.CompletedTask, _ruleTask = Task.CompletedTask, _trialTask = Task.CompletedTask;
+    private TaskCompletionSource<Pop>? _changed;
+    private Pop? _current;
+    private readonly SemaphoreSlim _routeGate = new(1);
+    private long _lastAttempt;
+    private string _routeGame = "";
+    [ObservableProperty] private string ingress = "Waiting for game traffic";
+    [ObservableProperty] private string routeFlag = "";
+    [ObservableProperty] private string liveQuality = "Start monitoring before joining a match.";
+    [ObservableProperty] private string matchDetail = "";
+    [ObservableProperty] private string routeStatus = "Direct · No tunnel active";
+    [ObservableProperty] private string relayStatus = "Two healthy alternatives required. Temporary blocks clear when you leave Routing.";
+    [ObservableProperty] private bool autoReroute;
+    [ObservableProperty] private bool monitoring;
+    [ObservableProperty] private bool benchmarking;
+    [ObservableProperty] private bool hasRelay;
+    [ObservableProperty] private int improvementMs = 8;
+    [ObservableProperty] private string profileSummary = "Import a single-peer .conf from your relay or WireGuard provider. Keys stay in memory.";
+    [ObservableProperty] private IReadOnlyList<RouteResult> routeResults = [];
+    public bool IsRoutingTabVisible => CurrentSection == ShellSection.Routing;
+    public string WarpStatus => (File.Exists(OperatingSystem.IsWindows()
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Cloudflare", "Cloudflare WARP", "warp-cli.exe")
+        : "/usr/bin/warp-cli") ? "WARP CLI found. " : "WARP CLI not found. ") +
+        "Managed Include mode requires a verified device policy. You can import a WireGuard profile on Linux.";
+    public string PlatformHint => OperatingSystem.IsLinux()
+        ? "Requires wg and ip. Compare between matches. Each test briefly routes the open Valve relays through each profile."
+        : "Windows monitoring is available. Tunnel activation is locked until driver certification can be verified.";
+    public bool TunnelAvailable => OperatingSystem.IsLinux();
+
+    private Pop[] Catalog() => SelectedGame != null && _activeServerDataService != null
+        ? Pop.From(_activeServerDataService.GetServerData(), SelectedGame.Id) : [];
+
+    partial void OnCurrentSectionChanged(ShellSection value)
+    {
+        if (value != ShellSection.Routing) CancelMonitor();
+    }
+
+    private void CancelMonitor()
+    {
+        AutoReroute = false;
+        _watch?.Cancel();
+        _hold?.Cancel();
+        _trial?.Cancel();
+    }
+
+    [RelayCommand]
+    private async Task ToggleMonitorAsync()
+    {
+        if (Monitoring)
+        {
+            CancelMonitor();
+            await _monitorTask;
+            LiveQuality = "Monitoring stopped.";
+            return;
+        }
+        var pops = Catalog();
+        if (pops.Length == 0) { LiveQuality = "Refresh the official Valve server list first."; return; }
+        _watch = new CancellationTokenSource();
+        Monitoring = true;
+        _monitorTask = MonitorAsync(pops, _watch.Token);
+    }
+
+    private async Task MonitorAsync(Pop[] pops, CancellationToken token)
+    {
+        var monitor = new RelayMonitor(SelectedGame!.Id, pops);
+        var listener = OperatingSystem.IsWindows() ? Task.Run(() => KernelNetwork.Listen(monitor, token)) : null;
+        var guard = new FailoverGuard();
+        var samples = new Queue<int>();
+        long last = 0;
+        LiveQuality = "Listening for sustained UDP traffic to Valve relays…";
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(1000, token);
+                if (listener?.IsCompleted == true)
+                {
+                    await listener;
+                    break;
+                }
+                var pop = await monitor.ReadAsync(token);
+                long now = Environment.TickCount64;
+                if (pop == null)
+                {
+                    if (now - last >= 5000)
+                    {
+                        _hold?.Cancel();
+                        ResetIngress();
+                        LiveQuality = "Listening for game traffic…";
+                    }
+                    continue;
+                }
+                last = now;
+                if (pop != _current)
+                {
+                    guard = new();
+                    samples.Clear();
+                    _current = pop;
+                    _changed?.TrySetResult(pop);
+                }
+                Ingress = $"{pop.Name} · {pop.Id} · {(_routes.Active.ContainsKey(pop.Id) ? "Routed" : "Direct")}";
+                RouteFlag = pop.Flag;
+                HasRelay = true;
+                MatchDetail = monitor.Details ?? "";
+                var probe = await Probe(pop, 1, token);
+                samples.Enqueue(probe.Ms);
+                if (samples.Count > 20) samples.Dequeue();
+                var live = Summarize(samples);
+                LiveQuality = $"ICMP · {live} · {live.Jitter} ms jitter · {samples.Count} samples";
+                if (AutoReroute && samples.Count >= 5 && guard.Sustained(live, now) &&
+                    now - _lastAttempt > 60000 && RerouteCommand.CanExecute(null)) RerouteCommand.Execute(null);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) { LiveQuality = "Monitor unavailable. Check ETW access or install conntrack and check permissions."; }
+        finally
+        {
+            CancelMonitor();
+            if (listener != null) try { await listener; } catch (Exception) { }
+            await _ruleTask;
+            ResetIngress();
+            _watch?.Dispose();
+            _watch = null;
+            Monitoring = false;
+        }
+    }
+
+    private void ResetIngress()
+    {
+        _current = null;
+        HasRelay = false;
+        Ingress = "Waiting for game traffic";
+        RouteFlag = MatchDetail = "";
+    }
+
+    private static Quality Summarize(IEnumerable<int> source)
+    {
+        var all = source.ToArray();
+        var ok = all.Where(m => m >= 0).ToArray();
+        int jitter = (int)ok.Zip(ok.Skip(1), (a, b) => Math.Abs(a - b)).DefaultIfEmpty().Average();
+        return new Quality(ok.Length > 0 ? (int)Math.Round(ok.Average()) : -1, 100d * (all.Length - ok.Length) / all.Length, jitter);
+    }
+
+    private async Task<Quality> Probe(Pop pop, int count, CancellationToken token)
+    {
+        List<int> samples = [];
+        for (int i = 0; i < count; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var result = await _pingProbeService.SendPingAsync(IPAddress.Parse(pop.Addresses[0]), TimeSpan.FromMilliseconds(650), token);
+            samples.Add(result.Success ? (int)result.RoundtripTimeMs : -1);
+            if (i + 1 < count) await Task.Delay(125, token);
+        }
+        return Summarize(samples);
+    }
+
+    private async Task<Pop[]> OpenPops()
+    {
+        var result = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true);
+        if (!result.Succeeded || !result.IsFirewallAvailable) throw new IOException();
+        var ips = result.Rules.Where(r => r.IsEnabled).SelectMany(r => r.RemoteAddresses).ToHashSet();
+        return Catalog().Where(p => !p.Addresses.Any(ips.Contains)).ToArray();
+    }
+
+    [RelayCommand]
+    private async Task RerouteAsync()
+    {
+        if (_current is not { } active || _watch == null || !_ruleTask.IsCompleted || Benchmarking || IsBusyOperation) return;
+        var token = _watch.Token;
+        _lastAttempt = Environment.TickCount64;
+        try
+        {
+            RelayStatus = "Checking alternative relays…";
+            var available = (await OpenPops()).Where(p => p.Id != active.Id).ToArray();
+            var checks = await Task.WhenAll(available.Select(async p => (Pop: p, Sample: await Probe(p, 3, token))));
+            var open = (await OpenPops()).Select(p => p.Id).ToHashSet();
+            token.ThrowIfCancellationRequested();
+            if (_current != active || !open.Contains(active.Id) || IsBusyOperation ||
+                !FailoverGuard.Safe(active, checks.Where(c => open.Contains(c.Pop.Id))))
+            {
+                RelayStatus = "Kept the current route. Need two other open relays with clean replies.";
+                return;
+            }
+            _hold = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ruleTask = TrackRule(active, _hold.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { RelayStatus = "Could not verify open relays. Check firewall access."; }
+    }
+
+    private async Task TrackRule(Pop active, CancellationToken token)
+    {
+        try
+        {
+            RelayStatus = $"Avoiding {active.Id} · watching for a new route";
+            await FailoverGuard.Hold(active, RouteTools.Block, RouteTools.ClearBlock, _changed!.Task, token);
+            RelayStatus = "Temporary block removed.";
+        }
+        catch (Exception) { RelayStatus = "Could not verify cleanup. Use Settings → Recovery."; }
+        finally { _hold?.Dispose(); _hold = null; _changed = null; }
+    }
+
+    public async Task ImportProfilesAsync(IEnumerable<string> paths)
+    {
+        try
+        {
+            foreach (string path in paths)
+            {
+                if (_profiles.Count >= 6 || new FileInfo(path).Length > 32768 || !path.EndsWith(".conf", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException();
+                _profiles.Add(WireProfile.Parse(Path.GetFileNameWithoutExtension(path), await File.ReadAllTextAsync(path)));
+                ProfileSummary = string.Join("  ·  ", _profiles.Select(p => p.Name));
+            }
+        }
+        catch (Exception) { RouteStatus = "Use up to six single-peer .conf files with an IPv4 address and endpoint."; }
+    }
+
+    [RelayCommand]
+    private async Task CompareRoutesAsync()
+    {
+        if (!TunnelAvailable || _profiles.Count == 0 || Benchmarking || IsBusyOperation || _current != null || !_ruleTask.IsCompleted) return;
+        CancelMonitor();
+        await _monitorTask;
+        _trial = new();
+        Benchmarking = true;
+        _trialTask = Compare(_trial.Token);
+        await _trialTask;
+        Benchmarking = false;
+        _trial.Dispose();
+        _trial = null;
+    }
+
+    private async Task Compare(CancellationToken token)
+    {
+        await _routeGate.WaitAsync();
+        try
+        {
+            await _routes.Clear();
+            _winners.Clear();
+            RouteResults = [];
+            _routeGame = SelectedGame?.Id ?? "";
+            var pops = await OpenPops();
+            if (pops.Length == 0) throw new IOException();
+            async Task<Quality[]> Measure() => await Task.WhenAll(pops.Select(p => Probe(p, 10, token)));
+            RouteStatus = "Measuring direct paths…";
+            var direct = await Measure();
+            var rows = new List<RouteResult>();
+            foreach (var profile in _profiles.ToArray())
+            {
+                token.ThrowIfCancellationRequested();
+                RouteStatus = $"Measuring {profile.Name}…";
+                await _routes.Connect(profile, _profiles.IndexOf(profile), pops);
+                await MeasureWarmup();
+                var routed = await Measure();
+                await _routes.Clear();
+                for (int i = 0; i < pops.Length; i++)
+                {
+                    var pop = pops[i];
+                    var sample = routed[i];
+                    if (sample.Beats(direct[i], ImprovementMs) && (!_winners.TryGetValue(pop, out var best) ||
+                        sample.Ms < best.Sample.Ms || sample.Ms == best.Sample.Ms && sample.Loss < best.Sample.Loss))
+                        _winners[pop] = (profile, sample);
+                    var delta = sample.Ms < 0 || direct[i].Ms < 0 ? "" : $" · {sample.Ms - direct[i].Ms:+0;-0;0} ms";
+                    rows.Add(new(pop.Id, $"Direct {direct[i]} → {profile.Name} {sample}{delta}", profile.Name));
+                }
+                async Task MeasureWarmup() => await Probe(pops[0], 1, token);
+            }
+            token.ThrowIfCancellationRequested();
+            RouteResults = rows;
+            await ActivateWinners();
+        }
+        catch (Exception)
+        {
+            _winners.Clear();
+            try { await _routes.Clear(); RouteStatus = "Comparison stopped. Check wg, ip, permissions and profile settings."; }
+            catch (Exception) { RouteStatus = "Check Settings → Recovery to clear routes."; }
+        }
+        finally { _routeGate.Release(); }
+    }
+
+    private async Task ActivateWinners()
+    {
+        var open = (await OpenPops()).Select(p => p.Id).ToHashSet();
+        await _routes.Clear();
+        foreach (var group in _winners.Where(x => open.Contains(x.Key.Id)).GroupBy(x => x.Value.Profile))
+            await _routes.Connect(group.Key, _profiles.IndexOf(group.Key), group.Select(x => x.Key).ToArray());
+        RouteStatus = $"{_routes.Active.Count} relays routed · Direct for all others";
+        foreach (var row in AllServers)
+        {
+            var ids = _winners.Keys.Where(p => row.RelayModels.Any(r => p.Addresses.Contains(r.IPv4))).Select(p => p.Id);
+            row.RouteSummary = RouteResults.FirstOrDefault(r => ids.Contains(r.Pop) && _routes.Active.GetValueOrDefault(r.Pop)?.Name == r.Path)?.Comparison ?? "";
+        }
+    }
+
+    private async Task SyncRoutes()
+    {
+        if (_winners.Count == 0 || SelectedGame?.Id != _routeGame) return;
+        await _routeGate.WaitAsync();
+        try { await ActivateWinners(); }
+        catch (Exception)
+        {
+            RouteStatus = "Route update failed. Check Settings → Recovery.";
+            try { await _routes.Clear(); } catch (Exception) { }
+        }
+        finally { _routeGate.Release(); }
+    }
+
+    [RelayCommand]
+    private Task ResetRoutingAsync() => DisconnectRoutes(true);
+
+    [RelayCommand]
+    private Task DisconnectRoutingAsync() => DisconnectRoutes(false);
+
+    private async Task DisconnectRoutes(bool recover)
+    {
+        CancelMonitor();
+        await Task.WhenAll(_monitorTask, _trialTask, _ruleTask);
+        await _routeGate.WaitAsync();
+        try
+        {
+            _winners.Clear();
+            _profiles.Clear();
+            _routeGame = "";
+            RouteResults = [];
+            ProfileSummary = "Import a WireGuard .conf to compare paths.";
+            foreach (var row in AllServers) row.RouteSummary = "";
+            await _routes.Clear(recover);
+            if (recover) await RouteTools.ClearBlock();
+            RouteStatus = "Direct · No tunnel active";
+            if (recover) AddToast("Routing reset", "Removed ServerPicker+ temporary routes.", ToastSeverity.Success);
+        }
+        catch (Exception)
+        {
+            RouteStatus = "Reset failed. Check adapter and firewall permissions.";
+            AddToast("Check routing", RouteStatus, ToastSeverity.Error);
+        }
+        finally { _routeGate.Release(); }
+    }
+}

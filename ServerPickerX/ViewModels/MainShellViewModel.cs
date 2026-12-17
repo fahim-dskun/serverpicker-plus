@@ -34,6 +34,7 @@ namespace ServerPickerX.ViewModels
     {
         GamePicker,
         Servers,
+        Routing,
         Presets,
         Party,
         Settings
@@ -90,6 +91,7 @@ namespace ServerPickerX.ViewModels
         [NotifyPropertyChangedFor(nameof(IsPresetsTabVisible))]
         [NotifyPropertyChangedFor(nameof(IsSettingsTabVisible))]
         [NotifyPropertyChangedFor(nameof(IsPartyTabVisible))]
+        [NotifyPropertyChangedFor(nameof(IsRoutingTabVisible))]
         private ShellSection currentSection = ShellSection.GamePicker;
 
         public bool IsGamePickerVisible => CurrentSection == ShellSection.GamePicker;
@@ -196,15 +198,15 @@ namespace ServerPickerX.ViewModels
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsDashboardReady))]
         [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
-        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
-        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUseSelected))]
+        [NotifyPropertyChangedFor(nameof(CanToggleSelected))]
         [NotifyPropertyChangedFor(nameof(CanBlockAll))]
         [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private bool isLoadingServers;
 
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
-        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUseSelected))]
+        [NotifyPropertyChangedFor(nameof(CanToggleSelected))]
         [NotifyPropertyChangedFor(nameof(CanBlockAll))]
         [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private bool isBusyOperation;
@@ -213,8 +215,8 @@ namespace ServerPickerX.ViewModels
         [NotifyPropertyChangedFor(nameof(HasServersLoadError))]
         [NotifyPropertyChangedFor(nameof(IsDashboardReady))]
         [NotifyPropertyChangedFor(nameof(ShowDashboardCounters))]
-        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
-        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUseSelected))]
+        [NotifyPropertyChangedFor(nameof(CanToggleSelected))]
         [NotifyPropertyChangedFor(nameof(CanBlockAll))]
         [NotifyPropertyChangedFor(nameof(CanUnblockAll))]
         private string serversLoadError = string.Empty;
@@ -222,8 +224,8 @@ namespace ServerPickerX.ViewModels
         public bool HasServersLoadError => !string.IsNullOrWhiteSpace(ServersLoadError);
         public bool IsDashboardReady => !IsLoadingServers && !HasServersLoadError;
         public bool ShowDashboardCounters => IsDashboardReady && TotalServerCount > 0;
-        public bool CanBlockSelected => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
-        public bool CanUnblockSelected => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
+        public bool CanUseSelected => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
+        public bool CanToggleSelected => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && HasSelectedServers;
         public bool CanBlockAll => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
         public bool CanUnblockAll => CanEditRules && SelectedGame != null && IsDashboardReady && !IsBusyOperation && TotalServerCount > 0;
 
@@ -250,8 +252,8 @@ namespace ServerPickerX.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(HasSelectedServers))]
-        [NotifyPropertyChangedFor(nameof(CanBlockSelected))]
-        [NotifyPropertyChangedFor(nameof(CanUnblockSelected))]
+        [NotifyPropertyChangedFor(nameof(CanUseSelected))]
+        [NotifyPropertyChangedFor(nameof(CanToggleSelected))]
         private int selectedServerCount;
 
         public bool HasSelectedServers => SelectedServerCount > 0;
@@ -322,7 +324,7 @@ namespace ServerPickerX.ViewModels
         {
             0 => "Would you like a quick walkthrough of how to filter game regions, apply Presets, switch themes, and manage firewall rules safely?",
             1 => "Select CS2, Deadlock, or another supported title. ServerPicker+ probes relay clusters live so you can compare real ping, packet loss, and firewall state at a glance.",
-            2 => "Check rows to Block or Unblock Selected, use Block All or Unblock All (This Game) in the footer, or open Presets at the top-right for saved profiles and Auto Low-Ping recommendations.",
+            2 => "Check the regions you want, then choose Use Selected. Toggle Selected flips each checked region individually.",
             3 => "Head to Settings → Appearance to choose True OLED Black, Normal Dark, Crisp Light, Royal Purple, Cobalt Blue, Emerald Forest, or Crimson Ember, along with spotlight glow and tactile chimes.",
             _ => "Settings → Diagnostics and Recovery let you verify ServerPicker+-owned firewall rules, test DNS/Steam reachability, or cleanly reset settings anytime."
         };
@@ -330,7 +332,7 @@ namespace ServerPickerX.ViewModels
         public string TutorialStepHint => TutorialStepIndex switch
         {
             0 => "You can skip now or replay this tour anytime from Settings → General.",
-            1 => "Pro Tip: Right-click any server row and choose 'Only use this server (block others)' for instant solo-region matchmaking.",
+            1 => "Pro Tip: Right-click any server row and choose 'Only use selected servers (Block Others)' to allow only the checked regions.",
             2 => "Want normal matchmaking again? Click the green 'Unblock All (This Game)' button anytime.",
             3 => "Every theme updates all views immediately and saves automatically.",
             _ => "You're ready to play! Click Finish Tour to start filtering servers."
@@ -774,6 +776,7 @@ namespace ServerPickerX.ViewModels
                 RememberLastGame = _settings.remember_last_game;
                 RestoreLastPresetOnStartup = _settings.restore_last_preset_on_startup;
                 PartyDisplayName = _settings.party_display_name;
+                IncludeBetaUpdates = _settings.IncludeBetaUpdates;
                 VersionCheckOnStartup = _settings.version_check_on_startup;
                 SelectedLanguage = Locales.All.Contains(_settings.language) ? _settings.language : Locales.English;
                 SelectedRenderMode = RenderModeOptions.Contains(_settings.render_mode) ? _settings.render_mode : RenderModes.Software;
@@ -971,6 +974,7 @@ namespace ServerPickerX.ViewModels
             _gameLoadCts = new CancellationTokenSource();
             CancellationToken ct = _gameLoadCts.Token;
 
+            if (SelectedGame?.Id != game.Id) await DisconnectRoutes(false);
             SelectedGame = game;
             foreach (GameCardModel item in PrimaryGames.Concat(AlternativeGames))
             {
@@ -1032,7 +1036,7 @@ namespace ServerPickerX.ViewModels
             }
 
             _audioService.Play(TactileSoundKind.Navigation);
-            if (section is ShellSection.Servers or ShellSection.Presets && SelectedGame == null && PrimaryGames.Count > 0)
+            if (section is ShellSection.Servers or ShellSection.Routing or ShellSection.Presets && SelectedGame == null && PrimaryGames.Count > 0)
             {
                 await SelectGameInternalAsync(PrimaryGames[0], allowStartupPresetRestore: false, suppressAudio: true);
             }
@@ -1073,7 +1077,7 @@ namespace ServerPickerX.ViewModels
             }
 
             string q = value.Trim().ToLowerInvariant();
-            if (q.Contains("beta") || q.Contains("party server") || q.Contains("upstream") || q.Contains("asset notices"))
+            if (q.Contains("party server") || q.Contains("upstream") || q.Contains("asset notices"))
                 SettingsSearchHint = "No matching setting section";
             else if (q.Contains("glow") || q.Contains("motion") || q.Contains("density") || q.Contains("compact") || q.Contains("render") || q.Contains("oled") || q.Contains("accent") || q.Contains("theme") || q.Contains("light") || q.Contains("dark") || q.Contains("purple") || q.Contains("color"))
             {
@@ -1100,7 +1104,7 @@ namespace ServerPickerX.ViewModels
                 CurrentSettingsCategory = SettingsCategory.About;
                 SettingsSearchHint = "Jumped to About";
             }
-            else if (q.Contains("tray") || q.Contains("exit") || q.Contains("close") || q.Contains("preset") || q.Contains("lang") || q.Contains("game") || q.Contains("update") || q.Contains("tutorial") || q.Contains("tour"))
+            else if (q.Contains("tray") || q.Contains("exit") || q.Contains("close") || q.Contains("preset") || q.Contains("lang") || q.Contains("game") || q.Contains("beta") || q.Contains("pre-release") || q.Contains("update") || q.Contains("tutorial") || q.Contains("tour"))
             {
                 CurrentSettingsCategory = SettingsCategory.General;
                 SettingsSearchHint = "Jumped to General";
@@ -1452,12 +1456,12 @@ namespace ServerPickerX.ViewModels
 
         private void NotifyFirewallActionCommandStates()
         {
-            OnPropertyChanged(nameof(CanBlockSelected));
-            OnPropertyChanged(nameof(CanUnblockSelected));
+            OnPropertyChanged(nameof(CanUseSelected));
+            OnPropertyChanged(nameof(CanToggleSelected));
             OnPropertyChanged(nameof(CanBlockAll));
             OnPropertyChanged(nameof(CanUnblockAll));
-            BlockSelectedCommand.NotifyCanExecuteChanged();
-            UnblockSelectedCommand.NotifyCanExecuteChanged();
+            UseSelectedCommand.NotifyCanExecuteChanged();
+            ToggleSelectedCommand.NotifyCanExecuteChanged();
             BlockAllCommand.NotifyCanExecuteChanged();
             UnblockAllCommand.NotifyCanExecuteChanged();
         }
@@ -1595,31 +1599,8 @@ namespace ServerPickerX.ViewModels
             ShowSavePresetDialog = true;
         }
 
-        [RelayCommand(CanExecute = nameof(CanBlockSelected))]
-        private async Task BlockSelectedAsync()
-        {
-            if (SelectedGame == null || IsBusyOperation)
-            {
-                return;
-            }
-
-            List<ServerModel> selected = AllServers.Where(s => s.IsSelected).ToList();
-            if (selected.Count == 0)
-            {
-                _audioService.Play(TactileSoundKind.Error);
-                AddToast("No Servers Selected", "Select at least one server first.", ToastSeverity.Warning);
-                return;
-            }
-
-            if (AllServers.Count > 0 && AllServers.All(s => s.IsSelected || s.FirewallState == ServerFirewallState.Blocked))
-            {
-                _pendingBlockAllTargets = selected;
-                ShowBlockAllConfirmDialog = true;
-                return;
-            }
-
-            await ExecuteBlockServersAsync(selected);
-        }
+        [RelayCommand(CanExecute = nameof(CanUseSelected))]
+        private Task UseSelectedAsync() => ApplySelectionAsync(AllServers.Where(s => s.IsSelected).ToArray());
 
         [RelayCommand]
         private async Task ConfirmBlockAllAsync()
@@ -1686,52 +1667,8 @@ namespace ServerPickerX.ViewModels
             }
         }
 
-        [RelayCommand(CanExecute = nameof(CanUnblockSelected))]
-        private async Task UnblockSelectedAsync()
-        {
-            if (SelectedGame == null || IsBusyOperation)
-            {
-                return;
-            }
-
-            List<ServerModel> selected = AllServers.Where(s => s.IsSelected).ToList();
-            if (selected.Count == 0)
-            {
-                _audioService.Play(TactileSoundKind.Error);
-                AddToast("No Servers Selected", "Select at least one server to unblock.", ToastSeverity.Warning);
-                return;
-            }
-
-            if (!CanEditRules || IsBusyOperation) return;
-            IsBusyOperation = true;
-            try
-            {
-                FirewallOperationResult result = await UnblockDashboardAsync(selected);
-
-                await RefreshServerFirewallStatesAsync();
-                if (result.Succeeded)
-                {
-                    _audioService.Play(TactileSoundKind.Confirm);
-                    string msg = $"Unblocked {result.SucceededCount} of {selected.Count} server(s) for {SelectedGame.DisplayName}. Firewall state verified.";
-                    RecordActivity("Firewall", msg, ToastSeverity.Success);
-                    AddToast("Servers Unblocked", msg, ToastSeverity.Success);
-                }
-                else
-                {
-                    _audioService.Play(TactileSoundKind.Error);
-                    string title = result.SucceededCount > 0 ? "Unblock Partially Failed" : "Unblock Failed";
-                    string errText = string.IsNullOrWhiteSpace(result.ErrorMessage)
-                        ? $"Unblock servers failed for {SelectedGame.DisplayName}. Check log: {AppPaths.GetLogFilePath()}"
-                        : result.ErrorMessage;
-                    RecordActivity("Firewall", errText, ToastSeverity.Error);
-                    AddToast(title, errText, ToastSeverity.Error);
-                }
-            }
-            finally
-            {
-                await FinishFirewallOperationAsync();
-            }
-        }
+        [RelayCommand(CanExecute = nameof(CanToggleSelected))]
+        private Task ToggleSelectedAsync() => ApplySelectionAsync(AllServers.Where(s => s.IsSelected).ToArray(), true);
 
         [RelayCommand(CanExecute = nameof(CanBlockAll))]
         private void BlockAll()
@@ -1789,62 +1726,60 @@ namespace ServerPickerX.ViewModels
 
         // Right-Click Single-Server Context Actions
         [RelayCommand(CanExecute = nameof(CanEditRules))]
-        private Task UseOnlyThisServerAsync(ServerModel? target) => ApplyOnlyAsync(target, AllServers);
-
-        private async Task ApplyOnlyAsync(ServerModel? target, IReadOnlyCollection<ServerModel> servers)
+        private Task UseOnlyThisServerAsync(ServerModel? target)
         {
-            if (target == null || SelectedGame == null || IsBusyOperation || IsLoadingServers || !servers.Contains(target))
-            {
-                return;
-            }
+            if (!CanEditRules || target == null || !AllServers.Contains(target)) return Task.CompletedTask;
+            if (!target.IsSelected)
+                foreach (var row in AllServers) row.IsSelected = row == target;
+            return UseSelectedAsync();
+        }
 
-            List<ServerModel> othersToBlock = servers.Where(s => !ReferenceEquals(s, target)).ToList();
-            if (!CanEditRules || IsBusyOperation) return;
+        public string UseHint => CanEditRules ? "Allow checked servers and block every other server for this game." : "Pause party sync to edit firewall rules.";
+        public string ToggleHint => CanEditRules ? "Unblock blocked selections and block open or partially blocked selections." : UseHint;
+
+        private async Task ApplySelectionAsync(ServerModel[] selected, bool toggle = false)
+        {
+            if (!CanEditRules || SelectedGame == null || IsBusyOperation || IsLoadingServers ||
+                _activeServerDataService == null || selected.Length == 0) return;
+            var game = SelectedGame;
+            var catalog = _activeServerDataService.GetServerData();
+            var scope = new Services.Party.PartyFirewall(_firewallService);
             IsBusyOperation = true;
-            target.FirewallState = ServerFirewallState.OperationInProgress;
-            foreach (ServerModel other in othersToBlock)
-            {
-                other.FirewallState = ServerFirewallState.OperationInProgress;
-            }
-
             try
             {
-                FirewallOperationResult unblockResult = await UnblockDashboardAsync([target]);
-
-                FirewallOperationResult? blockOthersResult = unblockResult.Succeeded && othersToBlock.Count > 0
-                    ? await _firewallService.BlockServersAsync(SelectedGame.Id, SelectedGame.GameMode, othersToBlock)
-                    : null;
-
-                await RefreshServerFirewallStatesAsync();
-
-                bool unblockOk = unblockResult.Succeeded;
-                bool blockOk = blockOthersResult?.Succeeded ?? true;
-                if (unblockOk && blockOk)
+                if (toggle) await RefreshServerFirewallStatesAsync();
+                await scope.CaptureAsync();
+                var blocked = toggle ? (await scope.ReadBlockedAsync(game.Id, catalog)).ToHashSet()
+                    : catalog.UnclusteredServers.Select(s => s.Name).ToHashSet();
+                foreach (var row in selected)
                 {
-                    ActivePresetName = "None";
-                    await _settings.ClearLastSelectedPresetNameByGameModeAsync();
-                    _audioService.Play(TactileSoundKind.Confirm);
-                    string msg = $"Only '{target.Name}' is active; blocked {othersToBlock.Count} other server(s) for {SelectedGame.DisplayName}.";
-                    RecordActivity("Firewall", msg, ToastSeverity.Success);
-                    AddToast("Solo Server Active", msg, ToastSeverity.Success);
+                    var ips = row.RelayModels.Select(r => r.IPv4).ToHashSet();
+                    var ids = catalog.UnclusteredServers.Where(s => row.Name == "cluster"
+                        ? s.RelayModels.Any(r => ips.Contains(r.IPv4)) : s.Name == row.Name)
+                        .Select(s => s.Name).ToArray();
+                    if (ids.Length == 0) throw new System.IO.InvalidDataException("Refresh the server list before applying this selection.");
+                    if (toggle && row.FirewallState != ServerFirewallState.Blocked) blocked.UnionWith(ids);
+                    else blocked.ExceptWith(ids);
                 }
-                else
-                {
-                    _audioService.Play(TactileSoundKind.Error);
-                    string errText = !unblockOk
-                        ? unblockResult.ErrorMessage
-                        : (blockOthersResult?.ErrorMessage ?? $"Failed to block other servers while keeping '{target.Name}' open.");
-                    if (string.IsNullOrWhiteSpace(errText))
-                    {
-                        errText = $"Solo server action failed for '{target.Name}'. Check log: {AppPaths.GetLogFilePath()}";
-                    }
-                    RecordActivity("Firewall", errText, ToastSeverity.Error);
-                    AddToast("Solo Server Failed", errText, ToastSeverity.Error);
-                }
+                if (!CanEditRules || SelectedGame != game) return;
+                await scope.ApplyAsync(new(1, game.Id, blocked.ToArray()), _definitionProvider.GetServerDefinitionById(game.Id)!, catalog);
+                ActivePresetName = "None";
+                await _settings.ClearLastSelectedPresetNameByGameModeAsync();
+                _audioService.Play(TactileSoundKind.Confirm);
+                var message = $"{game.DisplayName} · {selected.Length} selected · {blocked.Count} blocked clusters verified.";
+                RecordActivity("Firewall", message, ToastSeverity.Success);
+                AddToast(toggle ? "Selection toggled" : "Selection active", message, ToastSeverity.Success);
+            }
+            catch (Exception ex)
+            {
+                _audioService.Play(TactileSoundKind.Error);
+                RecordActivity("Firewall", ex.Message, ToastSeverity.Error);
+                AddToast("Check firewall rules", ex.Message, ToastSeverity.Error);
             }
             finally
             {
-                await FinishFirewallOperationAsync();
+                try { await RefreshServerFirewallStatesAsync(); }
+                finally { await FinishFirewallOperationAsync(); }
             }
         }
 
@@ -2764,6 +2699,7 @@ namespace ServerPickerX.ViewModels
         // Shutdown & Tray Coordination
         public async Task<bool> HandleCloseRequestAsync(bool forceExit)
         {
+            await DisconnectRoutes(false);
             if ((PartyActive || PartyConnecting || _partyRules?.HasSnapshot == true) &&
                 (forceExit || !string.Equals(_settings.close_behavior, "MinimizeToTray", StringComparison.OrdinalIgnoreCase)))
             {

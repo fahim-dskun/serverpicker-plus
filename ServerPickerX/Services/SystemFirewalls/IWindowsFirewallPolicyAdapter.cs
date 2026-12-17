@@ -8,6 +8,7 @@ namespace ServerPickerX.Services.SystemFirewalls
         public string Grouping { get; init; } = string.Empty;
         public string Description { get; init; } = string.Empty;
         public string RemoteAddresses { get; init; } = string.Empty;
+        public bool UdpOnly { get; init; }
         public bool Enabled { get; init; }
         public bool IsOutboundBlock { get; init; }
     }

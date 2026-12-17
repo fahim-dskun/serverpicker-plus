@@ -68,7 +68,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             rule.Description = entry.Description;
             rule.Direction = OutboundDirection;
             rule.Action = BlockAction;
-            rule.Protocol = ProtocolAny;
+            rule.Protocol = entry.UdpOnly ? 17 : ProtocolAny;
             rule.RemoteAddresses = entry.RemoteAddresses;
             rule.Enabled = entry.Enabled;
             rule.Profiles = ProfilesAll;

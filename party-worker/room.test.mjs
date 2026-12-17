@@ -130,6 +130,18 @@ test("display names must contain visible text and are trimmed", async t => {
 });
 
 const report = { type: "ping_update", gameId: "cs2", pings: { sea: 90, tyo: null } };
+test("route labels are optional and scoped to valid samples across hibernation", async t => {
+    const { join, send, wake } = fixture(t);
+    const a = await join("A"), b = await join("B");
+    send(a, state);
+    send(a, { ...report, routed: ["sea", "sea", "tyo", "bogus"] });
+    wake();
+    send(b, report);
+    const msg = b.last("party_pings_update");
+    assert.deepEqual(msg.routed, { [a.last("joined").id]: ["sea"] });
+    assert.deepEqual(msg.pings[b.last("joined").id], report.pings);
+});
+
 test("host-only kicks remove reports and sockets, including after transfer", async t => {
     const { join, send, wake } = fixture(t);
     const a = await join("A"), b = await join("B"), c = await join("C");

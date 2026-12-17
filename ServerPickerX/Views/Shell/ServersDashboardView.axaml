@@ -370,7 +370,7 @@
                                         CommandParameter="{Binding}">
                                     <Button.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="Only use this server (block others)"
+                                            <MenuItem Header="Only use selected servers (Block Others)"
                                                       Command="{Binding $parent[Button].((vm:MainShellViewModel)Tag).UseOnlyThisServerCommand}"
                                                       CommandParameter="{Binding}">
                                                 <MenuItem.Icon>
@@ -516,6 +516,9 @@
                                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                                     <TextBlock Text="{Binding ReachabilityText}" FontSize="11"
                                                                Foreground="{DynamicResource OledTextMutedBrush}" />
+                                                    <TextBlock Text="{Binding RouteSummary}" MaxWidth="128" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding RouteSummary}" Foreground="{DynamicResource SemanticGreenBrush}"
+                                                               IsVisible="{Binding RouteSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                     <TextBlock Text="{Binding PartyPingSummary}" FontSize="11" FontWeight="Medium"
                                                                IsVisible="{Binding PartyPingSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                                Foreground="{Binding PartyPeak, Converter={StaticResource PingColorConverter}}"
@@ -591,22 +594,12 @@
                 Padding="20,12">
             <Grid ColumnDefinitions="*,Auto">
                 <WrapPanel Grid.Column="0" Orientation="Horizontal">
-                    <Button Classes="oled-danger-btn"
-                            Margin="0,0,6,0"
-                            Command="{Binding BlockSelectedCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{StaticResource IconShieldBlock}" Width="13" Height="13" Foreground="{DynamicResource SemanticRedBrush}" />
-                            <TextBlock Text="Block Selected" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="oled-success-btn"
-                            Margin="0,0,10,0"
-                            Command="{Binding UnblockSelectedCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Foreground="{DynamicResource SemanticGreenBrush}" />
-                            <TextBlock Text="Unblock Selected" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
+                    <Border ToolTip.Tip="{Binding UseHint}" Background="Transparent" Margin="0,0,6,0">
+                        <Button Classes="oled-success-btn" Command="{Binding UseSelectedCommand}" Content="Use Selected" />
+                    </Border>
+                    <Border ToolTip.Tip="{Binding ToggleHint}" Background="Transparent" Margin="0,0,10,0">
+                        <Button Classes="oled-btn" Command="{Binding ToggleSelectedCommand}" Content="Toggle Selected" />
+                    </Border>
                     <Border Width="1"
                             Height="20"
                             Background="{DynamicResource OledBorderBrush}"

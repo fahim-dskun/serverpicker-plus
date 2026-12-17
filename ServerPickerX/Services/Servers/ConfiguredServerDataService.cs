@@ -47,6 +47,14 @@ namespace ServerPickerX.Services.Servers
                 _serverData.Revision = revision;
 
                 ProcessServers(mainJson, _serverData);
+                var expected = _serverDefinition.Id switch
+                {
+                    "cs2" or "cs2_perfect_world" => 730, "deadlock" => 1422450,
+                    "marathon" => 3065800, "the_finals" => 2073850, _ => 0
+                };
+                var official = $"https://api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid={expected}";
+                _serverData.ValveGame = expected > 0 && expected == _serverDefinition.AppId &&
+                    response.RequestMessage?.RequestUri?.AbsoluteUri == official ? _serverDefinition.Id : "";
             }
             catch (Exception ex)
             {

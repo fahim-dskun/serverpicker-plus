@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:ServerPickerX.ViewModels"
+             xmlns:converters="clr-namespace:ServerPickerX.Converters"
+             x:Class="ServerPickerX.Views.Shell.RoutingView" x:DataType="vm:MainShellViewModel">
+    <UserControl.Resources>
+        <converters:ImageConverter x:Key="ImageConverter" />
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{DynamicResource OledCardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OledBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource OledTextSecondaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24" MaxWidth="820" Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Routing" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Classes="note" VerticalAlignment="Center" Text="{Binding SelectedGame.DisplayName}" />
+            </Grid>
+            <Border Classes="panel">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="note" Text="LIVE MATCH   /   INGRESS RELAY" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Image IsVisible="{Binding HasRelay}" Source="{Binding RouteFlag, Converter={StaticResource ImageConverter}}" Width="25" Height="18" />
+                                <TextBlock Text="{Binding Ingress}" FontSize="16" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="oled-btn" IsEnabled="{Binding !Benchmarking}" Command="{Binding ToggleMonitorCommand}">
+                            <Panel>
+                                <TextBlock IsVisible="{Binding !Monitoring}" Text="Start Monitoring" />
+                                <TextBlock IsVisible="{Binding Monitoring}" Text="Stop Monitoring" />
+                            </Panel>
+                        </Button>
+                    </Grid>
+                    <TextBlock Text="{Binding LiveQuality}" TextWrapping="Wrap" />
+                    <TextBlock Classes="note" Text="{Binding MatchDetail}" IsVisible="{Binding MatchDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Separator Height="1" Background="{DynamicResource OledBorderBrush}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Button Classes="oled-btn" Content="Reroute Away From This Relay" Command="{Binding RerouteCommand}" IsEnabled="{Binding HasRelay}" />
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoReroute}" IsEnabled="{Binding Monitoring}" OnContent="Auto-reroute" OffContent="Auto-reroute" />
+                    </Grid>
+                    <TextBlock Classes="note" Text="{Binding RelayStatus}" />
+                    <TextBlock Classes="note" Text="ICMP probes estimate relay health. Failover can interrupt play. If no new relay appears in 5 seconds, the block rolls back." />
+                </StackPanel>
+            </Border>
+            <Border Classes="panel">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Split routes" FontWeight="SemiBold" FontSize="16" />
+                            <TextBlock Classes="note" Foreground="{DynamicResource SemanticGreenBrush}" Text="{Binding RouteStatus}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="oled-btn" Command="{Binding DisconnectRoutingCommand}" Content="Disconnect" />
+                    </Grid>
+                    <TextBlock Classes="note" Text="{Binding PlatformHint}" />
+                    <TextBlock Classes="note" Text="{Binding WarpStatus}" />
+                    <StackPanel Spacing="12" IsVisible="{Binding TunnelAvailable}">
+                        <TextBlock Text="{Binding ProfileSummary}" TextWrapping="Wrap" />
+                        <WrapPanel IsEnabled="{Binding !Benchmarking}">
+                            <Button Classes="oled-btn" Content="Import .conf" Click="Import" Margin="0,0,10,0" />
+                            <Button Classes="oled-success-btn" Content="Compare &amp; Use Best" Command="{Binding CompareRoutesCommand}" Margin="0,0,16,0" />
+                            <TextBlock Classes="note" VerticalAlignment="Center" Text="Minimum gain (ms)" Margin="0,0,8,0" />
+                            <NumericUpDown Value="{Binding ImprovementMs}" Minimum="1" Maximum="100" Width="86" />
+                        </WrapPanel>
+                        <ProgressBar Height="2" IsIndeterminate="{Binding Benchmarking}" IsVisible="{Binding Benchmarking}" />
+                        <ItemsControl ItemsSource="{Binding RouteResults}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RouteResult">
+                                    <Grid ColumnDefinitions="65,*" Margin="0,6">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Pop}" />
+                                        <TextBlock Grid.Column="1" Classes="note" Text="{Binding Comparison}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -15,6 +15,12 @@
         <Style Selector="TextBlock.reason.warning">
             <Setter Property="Foreground" Value="{DynamicResource SemanticAmberBrush}" />
         </Style>
+        <Style Selector="Border.pick.chosen">
+            <Setter Property="BorderBrush" Value="{DynamicResource SemanticGreenBrush}" />
+        </Style>
+        <Style Selector="Border.pick">
+            <Setter Property="BorderBrush" Value="{DynamicResource OledBorderBrush}" />
+        </Style>
         <Style Selector="Border.sample.outlier">
             <Setter Property="BorderBrush" Value="{DynamicResource SemanticRedBrush}" />
         </Style>
@@ -61,11 +67,12 @@
                         </StackPanel>
                         <Button Grid.Column="1" Classes="oled-btn" Content="Refresh Party Pings" Command="{Binding RefreshPartyPingsCommand}" />
                     </Grid>
+                    <Button IsVisible="{Binding PartyHost}" IsEnabled="{Binding HasPartyPicks}" Classes="oled-success-btn"
+                            Content="{Binding PartyPickLabel}" Command="{Binding ApplyPartyPicksCommand}" />
                     <ItemsControl ItemsSource="{Binding Recommendations}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:PartyCard">
-                                <Border Padding="14,12" CornerRadius="10" Margin="0,0,0,8" Background="{DynamicResource OledCardBrush}"
-                                        BorderBrush="{DynamicResource OledBorderBrush}" BorderThickness="1">
+                                <Border Classes="pick" Classes.chosen="{Binding Selected}" Padding="14,12" CornerRadius="10" Margin="0,0,0,8" Background="{DynamicResource OledCardBrush}" BorderThickness="1">
                                     <StackPanel Spacing="9">
                                         <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
                                             <TextBlock Text="{Binding Rank, StringFormat='#{0}'}" VerticalAlignment="Center" FontWeight="SemiBold"
@@ -77,11 +84,15 @@
                                                            ToolTip.Tip="{Binding Server.Description}"><Run Text="{Binding Server.Description}" /><Run Text="   "/><Run Text="{Binding Server.Name}" FontSize="12" Foreground="{DynamicResource OledTextMutedBrush}" /></TextBlock>
                                                 <TextBlock Classes.warning="{Binding Warning}" Classes="reason" Text="{Binding Reason}" FontSize="12" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <Button Grid.Column="3" Classes="oled-btn" Content="Apply Server"
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6"
+                                                        IsVisible="{Binding $parent[ItemsControl].((vm:MainShellViewModel)DataContext).PartyHost}">
+                                                <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" ToolTip.Tip="Include in party selection" />
+                                                <Button Classes="oled-btn" Content="Use Only"
                                                     ToolTip.Tip="Keep only this server unblocked for the party"
                                                     IsVisible="{Binding $parent[ItemsControl].((vm:MainShellViewModel)DataContext).PartyHost}"
                                                     Command="{Binding $parent[ItemsControl].((vm:MainShellViewModel)DataContext).ApplyPartyServerCommand}"
                                                     CommandParameter="{Binding}" />
+                                            </StackPanel>
                                         </Grid>
                                         <ItemsControl ItemsSource="{Binding Players}">
                                             <ItemsControl.ItemsPanel>

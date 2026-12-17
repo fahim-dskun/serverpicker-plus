@@ -16,6 +16,7 @@ namespace ServerPickerX.Services.Servers
     }
     public class ServerData
     {
+        internal string ValveGame { get; set; } = "";
         public string Revision { get; set; } = string.Empty;
         public List<ServerModel> UnclusteredServers { get; set; } = [];
         public List<ServerModel> ClusteredServers { get; set; } = [];

@@ -14,7 +14,15 @@ using ServerPickerX.Services.Party;
 namespace ServerPickerX.ViewModels;
 
 public sealed record PartyLatency(string Name, string Value, bool Outlier);
-public sealed record PartyCard(int Rank, ServerModel Server, string Reason, bool Warning, IReadOnlyList<PartyLatency> Players);
+public sealed partial class PartyCard(int rank, ServerModel server, string reason, bool warning, IReadOnlyList<PartyLatency> players) : ObservableObject
+{
+    public int Rank => rank;
+    public ServerModel Server => server;
+    public string Reason => reason;
+    public bool Warning => warning;
+    public IReadOnlyList<PartyLatency> Players => players;
+    [ObservableProperty] private bool selected;
+}
 
 public partial class MainShellViewModel
 {
@@ -23,6 +31,7 @@ public partial class MainShellViewModel
     private string _pingGame = "";
     private ServerModel[] _clusters = [];
     private Dictionary<string, Dictionary<string, int?>> _reports = [];
+    private Dictionary<string, HashSet<string>> _routed = [];
     private bool _timedOut;
     [ObservableProperty] private IReadOnlyList<PartyCard> recommendations = [];
     [ObservableProperty] private string pingProgress = "Waiting for the host to select a game.";
@@ -46,9 +55,34 @@ public partial class MainShellViewModel
         if (!PartyHost || _connection == null || _leaving || !CanEditRules || card == null ||
             !Recommendations.Contains(card) || SelectedGame?.Id != _pingGame || _activeServerDataService == null)
             return Task.CompletedTask;
-        var servers = _activeServerDataService.GetServerData().UnclusteredServers;
-        return ApplyOnlyAsync(servers.FirstOrDefault(s => s.Name == card.Server.Name), servers);
+        return ApplySelectionAsync([card.Server]);
     }
+
+    public bool HasPartyPicks => Recommendations.Any(c => c.Selected);
+    public string PartyPickLabel => $"Use {Recommendations.Count(c => c.Selected)} Selected (Block Others)";
+
+    private void PicksChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs? args)
+    {
+        OnPropertyChanged(nameof(PartyPickLabel));
+        OnPropertyChanged(nameof(HasPartyPicks));
+    }
+
+    partial void OnRecommendationsChanged(IReadOnlyList<PartyCard>? oldValue, IReadOnlyList<PartyCard> newValue)
+    {
+        foreach (var card in oldValue ?? []) card.PropertyChanged -= PicksChanged;
+        foreach (var card in newValue)
+        {
+            card.Selected = PartyHost && oldValue?.Any(c => c.Selected && c.Server == card.Server) == true;
+            card.PropertyChanged += PicksChanged;
+        }
+        PicksChanged(null, null);
+    }
+
+    [RelayCommand]
+    private Task ApplyPartyPicksAsync() =>
+        PartyHost && _connection != null && !_leaving && SelectedGame?.Id == _pingGame
+            ? ApplySelectionAsync(Recommendations.Where(c => c.Selected).Select(c => c.Server).ToArray())
+            : Task.CompletedTask;
 
     private static void ClearPartyRow(ServerModel server) =>
         server.PartyPingSummary = server.PartyPingDetails = server.PartyPeak = "";
@@ -61,6 +95,7 @@ public partial class MainShellViewModel
         _round = 0;
         _pingGame = "";
         _reports.Clear();
+        _routed.Clear();
         _clusters = [];
         _timedOut = RefreshingPings = false;
         Recommendations = [];
@@ -117,9 +152,12 @@ public partial class MainShellViewModel
             var pings = new JsonObject();
             for (int i = 0; i < servers.Length; i++)
                 pings[servers[i].Name] = samples[i] is int value ? JsonValue.Create(value) : null;
+            var routed = new JsonArray();
+            if (game.Id == _routeGame && !Benchmarking)
+                foreach (var server in servers.Where(s => _routes.Active.ContainsKey(s.Name))) routed.Add((JsonNode?)JsonValue.Create(server.Name));
             await connection.SendAsync(new JsonObject
             {
-                ["type"] = "ping_update", ["gameId"] = game.Id, ["round"] = round, ["pings"] = pings
+                ["type"] = "ping_update", ["gameId"] = game.Id, ["round"] = round, ["pings"] = pings, ["routed"] = routed
             });
         }
         catch (OperationCanceledException) { }
@@ -162,6 +200,12 @@ public partial class MainShellViewModel
                 values[pair.Name] = pair.Value.ValueKind == JsonValueKind.Number &&
                     pair.Value.TryGetInt32(out int ms) && ms is >= 0 and <= 5000 ? ms : null;
         }
+        _routed.Clear();
+        if (msg.TryGetProperty("routed", out var paths) && paths.ValueKind == JsonValueKind.Object)
+            foreach (var path in paths.EnumerateObject())
+                if (reports.ContainsKey(path.Name) && path.Value.ValueKind == JsonValueKind.Array)
+                    _routed[path.Name] = path.Value.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String)
+                        .Select(v => v.GetString()!).ToHashSet();
         _reports = reports;
         UpdatePartyPings();
     }
@@ -182,7 +226,8 @@ public partial class MainShellViewModel
             if (!_reports.TryGetValue(member.Id, out var report))
                 return new(member.DisplayName, _timedOut ? "No report" : "Waiting", false);
             int? ms = ids.Select(id => report.GetValueOrDefault(id)).Min();
-            return new(member.DisplayName, ms.HasValue ? $"{ms} ms" : "Timeout", ms > 185);
+            bool via = ids.Any(id => report.GetValueOrDefault(id) == ms && _routed.GetValueOrDefault(member.Id)?.Contains(id) == true);
+            return new(member.DisplayName, ms.HasValue ? $"{ms} ms · {(via ? "Routed" : "Direct")}" : "Timeout", ms > 185);
         }
 
         foreach (var server in AllServers)

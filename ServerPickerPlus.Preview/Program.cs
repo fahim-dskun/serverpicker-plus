@@ -272,7 +272,13 @@ namespace ServerPickerPlus.Preview
                 });
                 await CaptureAsync("20_party_overview.png");
                 await Dispatcher.UIThread.InvokeAsync(() => vm.ShowOptimal = true);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.Recommendations[0].Selected = vm.Recommendations[1].Selected = true;
+                });
                 await CaptureAsync("21_party_optimal.png");
+                await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Routing);
+                await CaptureAsync("23_routing.png");
                 await vm.NavigateToSectionCommand.ExecuteAsync(ShellSection.Servers);
                 await CaptureAsync("22_party_servers.png");
                 await Dispatcher.UIThread.InvokeAsync(() =>

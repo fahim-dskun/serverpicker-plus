@@ -59,6 +59,8 @@ public partial class MainShellViewModel
     {
         NotifyFirewallActionCommandStates();
         UseOnlyThisServerCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(UseHint));
+        OnPropertyChanged(nameof(ToggleHint));
         ApplyPartyServerCommand.NotifyCanExecuteChanged();
         BlockSingleServerCommand.NotifyCanExecuteChanged();
         UnblockSingleServerCommand.NotifyCanExecuteChanged();
@@ -156,6 +158,7 @@ public partial class MainShellViewModel
         try
         {
             while (IsBusyOperation) await Task.Delay(50);
+            await DisconnectRoutes(false);
             if (_partyRules?.HasSnapshot == true)
             {
                 await _partyRules.RestoreAsync();
@@ -294,6 +297,7 @@ public partial class MainShellViewModel
                 throw new InvalidDataException();
             var catalog = _activeServerDataService.GetServerData();
             await _partyRules!.ApplyAsync(state, definition, catalog);
+            await SyncRoutes();
             await RefreshServerFirewallStatesAsync();
             PartyStatus = $"Synced {game.DisplayName} · {state.BlockedClusterIds.Length} blocked.";
             RecordActivity("Party", PartyStatus, ToastSeverity.Success);
@@ -323,7 +327,7 @@ public partial class MainShellViewModel
 
     private async Task FinishFirewallOperationAsync()
     {
-        try { await PublishPartyAsync(); }
+        try { await SyncRoutes(); await PublishPartyAsync(); }
         finally { IsBusyOperation = false; }
     }
 

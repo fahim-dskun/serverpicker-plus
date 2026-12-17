@@ -182,6 +182,15 @@
                                         </StackPanel>
                                     </Button>
                                     <Button Classes="oled-nav-btn"
+                                            Classes.active="{Binding IsRoutingTabVisible}"
+                                            Command="{Binding NavigateToSectionCommand}"
+                                            CommandParameter="{x:Static vm:ShellSection.Routing}">
+                                        <StackPanel Orientation="Horizontal" Spacing="9">
+                                            <PathIcon Data="{StaticResource IconActivity}" Width="14" Height="14" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                                            <TextBlock Text="Routing" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="oled-nav-btn"
                                             Classes.active="{Binding IsSettingsTabVisible}"
                                             Command="{Binding NavigateToSectionCommand}"
                                             CommandParameter="{x:Static vm:ShellSection.Settings}">
@@ -234,6 +243,7 @@
 
                         <Panel Grid.Column="1" Background="{DynamicResource OledCanvasBrush}">
                             <shell:ServersDashboardView IsVisible="{Binding IsServersTabVisible}" />
+                            <shell:RoutingView IsVisible="{Binding IsRoutingTabVisible}" />
                             <shell:PresetsView IsVisible="{Binding IsPresetsTabVisible}" />
                             <shell:PartyView IsVisible="{Binding IsPartyTabVisible}" />
                             <shell:SettingsView IsVisible="{Binding IsSettingsTabVisible}" />

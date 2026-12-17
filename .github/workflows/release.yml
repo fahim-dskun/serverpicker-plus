@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+# Use GitHub's release flag for every build from this branch. Promotion is manual.
+env:
+  PRERELEASE: 'true'
+
 jobs:
   package:
     if: github.event_name == 'push' || github.ref_type == 'tag'
@@ -18,6 +22,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: Test the debug build
+        run: dotnet test ServerPickerX.Tests/ServerPickerX.Tests.csproj -c Debug -warnaserror
       - name: Test the release build
         run: dotnet test ServerPickerX.Tests/ServerPickerX.Tests.csproj -c Release -warnaserror
       - name: Publish self-contained apps
@@ -27,7 +33,13 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $project = 'ServerPickerX/ServerPickerX.csproj'
           $version = ([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag does not match project version' }
+          $label = "v$version"
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $label = $env:GITHUB_REF_NAME
+            $normalized = if ($label -cmatch '^v[0-9]+\.[0-9]+$') { "$label.0" } else { $label }
+            if ($normalized -cne "v$version") { throw 'Tag does not match project version' }
+          }
+          "LABEL=$label" >> $env:GITHUB_ENV
           if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$') { throw 'Invalid version tag' }
           "VERSION=$version" >> $env:GITHUB_ENV
           # Avalonia locale dictionaries and Windows COM activation use runtime discovery.
@@ -45,7 +57,7 @@ jobs:
           $refs = ([xml](Get-Content ServerPickerX/ServerPickerX.csproj -Raw)).Project.ItemGroup.PackageReference
           $vpk = ($refs | Where-Object Include -eq 'Velopack').Version
           dotnet tool install -g vpk --version $vpk
-          $pre = $env:VERSION.Contains('-')
+          $pre = $env:PRERELEASE -eq 'true'
           $feeds = gh api "repos/$env:GITHUB_REPOSITORY/releases" | ConvertFrom-Json
           $previous = $feeds | Where-Object {
             !$_.draft -and ($pre -or !$_.prerelease) -and ($_.assets.name -contains 'releases.win.json')
@@ -68,8 +80,8 @@ jobs:
         shell: python
         run: |
           import os, pathlib, tarfile
-          version = os.environ["VERSION"]
-          with tarfile.open(f"assets/ServerPickerPlus-v{version}-linux-x64.tar.gz", "w:gz") as archive:
+          version = os.environ["LABEL"]
+          with tarfile.open(f"assets/ServerPickerPlus-{version}-linux-x64.tar.gz", "w:gz") as archive:
               for file in pathlib.Path("publish/linux-x64").iterdir():
                   info = archive.gettarinfo(str(file), arcname=file.name)
                   info.mode = 0o755 if file.name in ("RunServerPickerPlus.sh", "ServerPickerPlus") else 0o644
@@ -112,12 +124,13 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           flags=()
           edit_flags=(--draft=false)
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          if [[ "$PRERELEASE" == true ]]; then
+            edit_flags+=(--latest=false)
             flags+=(--prerelease)
           else
             edit_flags+=(--latest)
           fi
-          notes=../docs/RELEASE_NOTES_V1.1.md
+          notes=../docs/RELEASE_NOTES_V1.2.md
           if [[ ! -f "$notes" ]] || ! grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
             notes=../docs/RELEASE_NOTES_V1.0.md
           fi

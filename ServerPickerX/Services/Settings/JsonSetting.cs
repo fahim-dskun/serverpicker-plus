@@ -46,6 +46,8 @@ namespace ServerPickerX.Settings
             return name.Length > 32 ? name[..32] : name;
         }
 
+        public bool IncludeBetaUpdates { get; set; }
+
         public virtual bool version_check_on_startup { get; set; } = true;
 
         public virtual List<PresetModel> server_presets { get; set; } = [];
@@ -244,6 +246,7 @@ namespace ServerPickerX.Settings
             server_revisions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             is_clustered = false;
             party_display_name = DefaultPartyName;
+            IncludeBetaUpdates = false;
             version_check_on_startup = true;
             server_presets = [];
             last_selected_preset_names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -325,6 +328,7 @@ namespace ServerPickerX.Settings
             bool oldDefault = localSettings.schema_version < 3 && localSettings.party_display_name == Environment.UserName;
             party_display_name = oldDefault || string.IsNullOrWhiteSpace(localSettings.party_display_name)
                 ? DefaultPartyName : localSettings.party_display_name.Trim();
+            IncludeBetaUpdates = localSettings.IncludeBetaUpdates;
             version_check_on_startup = localSettings.version_check_on_startup;
             server_presets = (localSettings.server_presets ?? [])
                 .Where(p => p != null && !string.IsNullOrWhiteSpace(p.Name) && !string.IsNullOrWhiteSpace(p.GameMode))

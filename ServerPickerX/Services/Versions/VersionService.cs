@@ -207,7 +207,7 @@ namespace ServerPickerX.Services.Versions
 
                     bool isDraft = obj["draft"]?.GetValue<bool>() ?? false;
                     bool isPrerelease = obj["prerelease"]?.GetValue<bool>() ?? false;
-                    if (isDraft || isPrerelease)
+                    if (isDraft || (isPrerelease && !_jsonSettings.IncludeBetaUpdates))
                     {
                         continue;
                     }
@@ -218,7 +218,6 @@ namespace ServerPickerX.Services.Versions
                         continue;
                     }
 
-                    if (parsedTag.IsPrerelease) continue;
                     if (bestCandidateVersion == null || parsedTag.CompareTo(bestCandidateVersion) > 0)
                     {
                         bestCandidateVersion = parsedTag;
@@ -377,7 +376,7 @@ namespace ServerPickerX.Services.Versions
             }
 
             Version? version = typeof(VersionService).Assembly.GetName().Version;
-            return version != null ? version.ToString(3) : "1.1.0";
+            return version != null ? version.ToString(3) : "1.2.0";
         }
     }
 }

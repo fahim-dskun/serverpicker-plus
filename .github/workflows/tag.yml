@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Version tag matching the project on main (e.g. v1.1.0)
+        description: Version tag matching the project on develop (e.g. v1.2)
         required: true
         type: string
 
 jobs:
   tag:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -23,8 +23,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' ServerPickerX/ServerPickerX.csproj)
-          [[ "$TAG" == "v$version" && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || { echo "Expected v$version"; exit 1; }
-          [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]] || { echo "main has moved"; exit 1; }
+          normalized="$TAG"
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+$ ]]; then normalized="$TAG.0"; fi
+          [[ "$normalized" == "v$version" ]] || { echo "Expected v$version"; exit 1; }
+          [[ "$(git ls-remote origin refs/heads/develop | cut -f1)" == "$GITHUB_SHA" ]] || { echo "develop has moved"; exit 1; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git tag -a "$TAG" "$GITHUB_SHA" -m "ServerPicker+ $TAG"
