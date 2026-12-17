@@ -12,10 +12,10 @@ namespace ServerPickerX.Services.Routing;
 
 internal static class RouteTools
 {
-    internal static async Task<string> Run(string file, string[] args, string? input = null, CancellationToken token = default)
+    internal static async Task<string> Run(string file, string[] args, string? input = null, CancellationToken token = default, int timeoutMs = 4000)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(4000);
+        timeout.CancelAfter(timeoutMs);
         var start = new ProcessStartInfo(file)
         {
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Version tag matching the project on develop (e.g. v1.2)
+        description: Version tag matching the project on develop (e.g. v1.2.1)
         required: true
         type: string
 

@@ -376,7 +376,7 @@ namespace ServerPickerX.Services.Versions
             }
 
             Version? version = typeof(VersionService).Assembly.GetName().Version;
-            return version != null ? version.ToString(3) : "1.2.0";
+            return version != null ? version.ToString(3) : "1.2.1";
         }
     }
 }

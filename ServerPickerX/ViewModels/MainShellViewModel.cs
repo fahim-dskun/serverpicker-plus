@@ -635,6 +635,7 @@ namespace ServerPickerX.ViewModels
                 AddToast("Settings Restored", "Corrupted settings.json was backed up and defaults were restored.", ToastSeverity.Warning);
             }
 
+            await InitializeRoutingAsync();
             RecordActivity("Startup", $"Initialized {AppMetadata.AppName} ({PermissionBadgeText}).", ToastSeverity.Info);
 
             if (!_audioService.IsAudioAvailable && !string.IsNullOrWhiteSpace(_audioService.LastDiagnosticMessage))

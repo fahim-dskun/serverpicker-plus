@@ -519,7 +519,10 @@
 
                 <!-- 5. RECOVERY ("Reset ServerPicker+") & ACTIVITY LOG -->
                 <StackPanel IsVisible="{Binding IsRecoverySettingsVisible}" Spacing="16">
-                    <Button Classes="oled-btn" Content="Reset Temporary Routes and Adapters" Command="{Binding ResetRoutingCommand}" />
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding RecoveryHint}" TextWrapping="Wrap" Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                        <Button Classes="oled-btn" Content="Reset Split-Route Tunnel" Command="{Binding ResetRoutingCommand}" />
+                    </StackPanel>
                     <StackPanel Spacing="3">
                         <TextBlock Text="Reset ServerPicker+" FontSize="20" FontWeight="SemiBold" />
                         <TextBlock Text="Undo verified ServerPicker+-managed firewall rules and restore selected application data cleanly. Unrelated firewall rules, VPNs, and system policies are never touched."

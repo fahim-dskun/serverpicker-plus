@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 
 namespace ServerPickerX.Services.Routing;
 
@@ -13,12 +15,13 @@ internal sealed class WireProfile
     public required string Address { get; init; }
     public required string Endpoint { get; init; }
     public required string PrivateKey { private get; init; }
-    public required string PublicKey { private get; init; }
+    public int Mtu { get; init; } = 1380;
+    public required string PublicKey { get; init; }
     public string? Psk { private get; init; }
 
     public static WireProfile Parse(string name, string text)
     {
-        if (text.Length > 32768) throw new InvalidDataException();
+        if (text.Length > 32768 || text.Replace("\r\n", "\n").Contains('\r') || text.Contains('\0')) throw new InvalidDataException();
         var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string section = "";
         int peers = 0;
@@ -45,32 +48,88 @@ internal sealed class WireProfile
         if (peers != 1 || !IPAddress.TryParse(address, out var ip) || ip.GetAddressBytes().Length != 4 ||
             ip.ToString() != address || ip.Equals(IPAddress.Any) || IPAddress.IsLoopback(ip) ||
             endpoint.Split(':') is not [var host, var port] ||
+            host.Length > 253 || !Regex.IsMatch(host, @"\A[a-zA-Z0-9.-]+\z") ||
             Uri.CheckHostName(host) is not (UriHostNameType.Dns or UriHostNameType.IPv4) ||
             !ushort.TryParse(port, out var number) || number == 0) throw new InvalidDataException();
-        return new WireProfile { Name = name, Address = address, Endpoint = $"{host}:{number}",
+        int mtu = int.TryParse(fields.GetValueOrDefault("[interface]MTU"), out var m) && m is >= 1280 and <= 1500 ? m : 1380;
+        return new WireProfile { Name = name, Address = address, Mtu = mtu, Endpoint = $"{host}:{number}",
             PrivateKey = Key("[interface]PrivateKey"), PublicKey = Key("[peer]PublicKey"),
             Psk = fields.ContainsKey("[peer]PresharedKey") ? Key("[peer]PresharedKey") : null };
     }
 
-    internal string Configuration(string[] ips)
+    internal string ProfileText() => $"[Interface]\nPrivateKey = {PrivateKey}\nAddress = {Address}/32\nMTU = {Mtu}\n" + Peer();
+
+    private string Peer() => $"[Peer]\nPublicKey = {PublicKey}\n" +
+        (Psk == null ? "" : $"PresharedKey = {Psk}\n") +
+        $"Endpoint = {Endpoint}\nPersistentKeepalive = 25\n";
+
+    internal string Configuration(string[] ips, bool windows = false)
     {
-        if (ips.Length == 0 || !ips.All(Pop.IsPublic) || ips.Contains(Endpoint.Split(':')[0])) throw new InvalidDataException();
-        return $"[Interface]\nPrivateKey = {PrivateKey}\n[Peer]\nPublicKey = {PublicKey}\n" +
-            (Psk == null ? "" : $"PresharedKey = {Psk}\n") +
-            $"Endpoint = {Endpoint}\nAllowedIPs = {string.Join(", ", ips.Select(x => x + "/32"))}\n";
+        if (ips.Length == 0 || !ips.All(Pop.IsPublic) || ips.Contains(Endpoint.Split(':')[0]) || ips.Contains(Address))
+            throw new InvalidDataException("Invalid relay address.");
+        var header = windows ? ProfileText() : $"[Interface]\nPrivateKey = {PrivateKey}\n" + Peer();
+        return header + $"AllowedIPs = {string.Join(", ", ips.Distinct().Select(x => x + "/32"))}\n";
     }
 }
 
-internal sealed class SplitRoutes
+internal interface ISplitTunnel
+{
+    Task ConnectAsync(WireProfile profile, int slot, Pop[] pops, CancellationToken token);
+    Task DisconnectAsync(bool recover);
+}
+
+internal sealed class SplitRoutes(ISplitTunnel? provider = null)
+{
+    private readonly ISplitTunnel _backend = provider ?? (OperatingSystem.IsWindows()
+        ? new WindowsWireGuardTunnelService(new WindowsTunnelHost()) : new LinuxTunnel());
+
+    internal static bool MayCompare(bool active, bool busy, bool temporaryRule) => !active && !busy && !temporaryRule;
+
+    public async Task ApplyAsync(Dictionary<Pop, (WireProfile Profile, Quality Sample)> winners,
+        HashSet<string> open, List<WireProfile> profiles, CancellationToken token)
+    {
+        var selected = winners.Where(pair => open.Contains(pair.Key.Id)).ToArray();
+        if (selected.Length > 0 && selected.Length == Active.Count &&
+            selected.All(pair => Active.GetValueOrDefault(pair.Key.Id) == pair.Value.Profile)) return;
+        await Clear();
+        try
+        {
+            foreach (var group in selected.GroupBy(pair => pair.Value.Profile))
+                await Connect(group.Key, profiles.IndexOf(group.Key), group.Select(pair => pair.Key).ToArray(), token);
+        }
+        catch
+        {
+            await Clear();
+            throw;
+        }
+    }
+    internal bool Leftovers() => _backend is WindowsWireGuardTunnelService windows && windows.Leftovers();
+
+    public readonly Dictionary<string, WireProfile> Active = [];
+
+    public async Task Connect(WireProfile profile, int slot, Pop[] pops, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        await _backend.ConnectAsync(profile, slot, pops, token);
+        foreach (var pop in pops) Active[pop.Id] = profile;
+    }
+
+    public async Task Clear(bool recover = false)
+    {
+        await _backend.DisconnectAsync(recover);
+        Active.Clear();
+    }
+}
+
+internal sealed class LinuxTunnel : ISplitTunnel
 {
     private const string Ip = "/usr/sbin/ip";
     private const string Alias = "ServerPickerPlus.SDR.v1";
     private readonly HashSet<string> _owned = [];
-    public readonly Dictionary<string, WireProfile> Active = [];
 
-    public async Task Connect(WireProfile profile, int slot, Pop[] pops)
+    public async Task ConnectAsync(WireProfile profile, int slot, Pop[] pops, CancellationToken token)
     {
-        if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Windows driver certification has not been verified.");
+        if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
         string device = $"sppwg{slot}";
         var ips = pops.SelectMany(p => p.Addresses).Distinct().ToArray();
         string config = profile.Configuration(ips);
@@ -81,7 +140,7 @@ internal sealed class SplitRoutes
         await RouteTools.Run(Ip, ["link", "set", "dev", device, "alias", Alias]);
         await RouteTools.Run("/usr/bin/wg", ["setconf", device, "/dev/stdin"], config);
         await RouteTools.Run(Ip, ["address", "add", profile.Address + "/32", "dev", device, "noprefixroute"]);
-        await RouteTools.Run(Ip, ["link", "set", "dev", device, "mtu", "1380", "up"]);
+        await RouteTools.Run(Ip, ["link", "set", "dev", device, "mtu", profile.Mtu.ToString(System.Globalization.CultureInfo.InvariantCulture), "up"]);
         foreach (string ip in ips)
         {
             await RouteTools.Run(Ip, ["route", "add", ip + "/32", "dev", device]);
@@ -89,10 +148,9 @@ internal sealed class SplitRoutes
             if (!lookup.Contains($" dev {device} ", StringComparison.Ordinal))
                 throw new IOException("Route verification failed.");
         }
-        foreach (var pop in pops) Active[pop.Id] = profile;
     }
 
-    public async Task Clear(bool recover = false)
+    public async Task DisconnectAsync(bool recover)
     {
         if (recover && OperatingSystem.IsLinux())
             for (int i = 0; i < 6; i++)
@@ -112,6 +170,5 @@ internal sealed class SplitRoutes
             }
             _owned.Remove(dev);
         }
-        Active.Clear();
     }
 }

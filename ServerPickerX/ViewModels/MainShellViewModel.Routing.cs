@@ -12,7 +12,10 @@ using ServerPickerX.Services.Routing;
 
 namespace ServerPickerX.ViewModels;
 
-public sealed record RouteResult(string Pop, string Comparison, string Path);
+public sealed record RouteResult(string Pop, string Server, string Path, string Direct, string Routed, string Delta, string Active)
+{
+    public string Comparison => $"{Server} · Direct {Direct} → {Path} {Routed} · {Delta}";
+}
 
 public partial class MainShellViewModel
 {
@@ -37,17 +40,10 @@ public partial class MainShellViewModel
     [ObservableProperty] private bool benchmarking;
     [ObservableProperty] private bool hasRelay;
     [ObservableProperty] private int improvementMs = 8;
-    [ObservableProperty] private string profileSummary = "Import a single-peer .conf from your relay or WireGuard provider. Keys stay in memory.";
-    [ObservableProperty] private IReadOnlyList<RouteResult> routeResults = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRouteResults))] private IReadOnlyList<RouteResult> routeResults = [];
+    public bool HasRouteResults => RouteResults.Count > 0;
     public bool IsRoutingTabVisible => CurrentSection == ShellSection.Routing;
-    public string WarpStatus => (File.Exists(OperatingSystem.IsWindows()
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Cloudflare", "Cloudflare WARP", "warp-cli.exe")
-        : "/usr/bin/warp-cli") ? "WARP CLI found. " : "WARP CLI not found. ") +
-        "Managed Include mode requires a verified device policy. You can import a WireGuard profile on Linux.";
-    public string PlatformHint => OperatingSystem.IsLinux()
-        ? "Requires wg and ip. Compare between matches. Each test briefly routes the open Valve relays through each profile."
-        : "Windows monitoring is available. Tunnel activation is locked until driver certification can be verified.";
-    public bool TunnelAvailable => OperatingSystem.IsLinux();
+
 
     private Pop[] Catalog() => SelectedGame != null && _activeServerDataService != null
         ? Pop.From(_activeServerDataService.GetServerData(), SelectedGame.Id) : [];
@@ -227,25 +223,36 @@ public partial class MainShellViewModel
     {
         try
         {
+            if (Benchmarking || AddingWarp) return;
             foreach (string path in paths)
             {
                 if (_profiles.Count >= 6 || new FileInfo(path).Length > 32768 || !path.EndsWith(".conf", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException();
-                _profiles.Add(WireProfile.Parse(Path.GetFileNameWithoutExtension(path), await File.ReadAllTextAsync(path)));
-                ProfileSummary = string.Join("  ·  ", _profiles.Select(p => p.Name));
+                string name = Path.GetFileNameWithoutExtension(path);
+                if (name == WarpProfileGenerator.Name || _profiles.Any(p => p.Name == name))
+                    throw new RouteError("Choose a different filename for each profile.");
+                _profiles.Add(WireProfile.Parse(name, await File.ReadAllTextAsync(path)));
+                UpdateProfiles();
+                RouteStatus = "Profile ready. Compare paths between matches.";
             }
         }
+        catch (RouteError ex) { RouteStatus = ex.Message; }
         catch (Exception) { RouteStatus = "Use up to six single-peer .conf files with an IPv4 address and endpoint."; }
     }
 
     [RelayCommand]
     private async Task CompareRoutesAsync()
     {
-        if (!TunnelAvailable || _profiles.Count == 0 || Benchmarking || IsBusyOperation || _current != null || !_ruleTask.IsCompleted) return;
+        if (!TunnelAvailable || _profiles.Count == 0 || Benchmarking || AddingWarp || IsPreviewMode) return;
+        if (!SplitRoutes.MayCompare(_current != null, IsBusyOperation, !_ruleTask.IsCompleted))
+        {
+            RouteStatus = "Finish the match or current firewall change before comparing paths.";
+            return;
+        }
+        Benchmarking = true;
         CancelMonitor();
         await _monitorTask;
         _trial = new();
-        Benchmarking = true;
         _trialTask = Compare(_trial.Token);
         await _trialTask;
         Benchmarking = false;
@@ -253,13 +260,47 @@ public partial class MainShellViewModel
         _trial = null;
     }
 
+    private async Task<bool> DetectMatchAsync(CancellationToken token)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var pops = Catalog();
+        if (pops.Length == 0 || SelectedGame == null) throw new RouteError("Refresh the official Valve catalog first.");
+        RouteStatus = "Checking for match traffic…";
+        using var check = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var monitor = new RelayMonitor(SelectedGame.Id, pops);
+        var listener = Task.Run(() => KernelNetwork.Listen(monitor, check.Token));
+        try
+        {
+            await Task.Delay(2300, token);
+            if (listener.IsCompleted) throw new RouteError("Could not check for match traffic. Check ETW permissions.");
+            return await monitor.ReadAsync(token) != null;
+        }
+        finally
+        {
+            check.Cancel();
+            try { await listener; }
+            catch (Exception) { RouteStatus = "ETW was unavailable. Your routes are unchanged."; }
+        }
+    }
+
     private async Task Compare(CancellationToken token)
     {
         await _routeGate.WaitAsync();
         try
         {
-            await _routes.Clear();
+            try
+            {
+                if (await DetectMatchAsync(token))
+                {
+                    RouteStatus = "Match traffic detected. Compare paths after your match.";
+                    return;
+                }
+            }
+            catch (RouteError error) { RouteStatus = error.Message; return; }
+            catch (OperationCanceledException) { RouteStatus = "Comparison canceled."; return; }
+            await _routes.Clear(recover: OperatingSystem.IsWindows());
             _winners.Clear();
+            foreach (var server in AllServers) server.RouteSummary = "";
             RouteResults = [];
             _routeGame = SelectedGame?.Id ?? "";
             var pops = await OpenPops();
@@ -272,7 +313,7 @@ public partial class MainShellViewModel
             {
                 token.ThrowIfCancellationRequested();
                 RouteStatus = $"Measuring {profile.Name}…";
-                await _routes.Connect(profile, _profiles.IndexOf(profile), pops);
+                await _routes.Connect(profile, _profiles.IndexOf(profile), pops, token);
                 await Probe(pops[0], 1, token);
                 var routed = await Measure();
                 await _routes.Clear();
@@ -283,34 +324,49 @@ public partial class MainShellViewModel
                     if (sample.Beats(direct[i], ImprovementMs) && (!_winners.TryGetValue(pop, out var best) ||
                         sample.Ms < best.Sample.Ms || sample.Ms == best.Sample.Ms && sample.Loss < best.Sample.Loss))
                         _winners[pop] = (profile, sample);
-                    var delta = sample.Ms < 0 || direct[i].Ms < 0 ? "" : $" · {sample.Ms - direct[i].Ms:+0;-0;0} ms";
-                    rows.Add(new(pop.Id, $"Direct {direct[i]} → {profile.Name} {sample}{delta}", profile.Name));
+                    var delta = sample.Ms < 0 || direct[i].Ms < 0 ? "—" : $"{sample.Ms - direct[i].Ms:+0;-0;0} ms";
+                    rows.Add(new(pop.Id, pop.Name, profile.Name, direct[i].ToString(), sample.ToString(), delta, "Direct"));
                 }
             }
             token.ThrowIfCancellationRequested();
             RouteResults = rows;
-            await ActivateWinners();
+            await ActivateWinners(token);
+            if (PartyActive) await RefreshPartyPingsAsync();
         }
-        catch (Exception)
+        catch (Exception error)
         {
             _winners.Clear();
-            try { await _routes.Clear(); RouteStatus = "Comparison stopped. Check wg, ip, permissions and profile settings."; }
+            try
+            {
+                await _routes.Clear();
+                RouteStatus = error switch
+                {
+                    RouteError e => e.Message,
+                    OperationCanceledException => "Comparison stopped. No tunnel active.",
+                    _ => "Comparison stopped. Check WireGuard, administrator access and profile settings."
+                };
+            }
             catch (Exception) { RouteStatus = "Check Settings → Recovery to clear routes."; }
         }
-        finally { _routeGate.Release(); }
+        finally { UpdateProfiles(); _routeGate.Release(); }
     }
 
-    private async Task ActivateWinners()
+    private async Task ActivateWinners(CancellationToken token = default)
     {
         var open = (await OpenPops()).Select(p => p.Id).ToHashSet();
-        await _routes.Clear();
-        foreach (var group in _winners.Where(x => open.Contains(x.Key.Id)).GroupBy(x => x.Value.Profile))
-            await _routes.Connect(group.Key, _profiles.IndexOf(group.Key), group.Select(x => x.Key).ToArray());
-        RouteStatus = $"{_routes.Active.Count} relays routed · Direct for all others";
+        await _routes.ApplyAsync(_winners, open, _profiles, token);
+        UpdateProfiles();
+        RouteStatus = _routes.Active.Count > 0 ? $"{_routes.Active.Count} POPs routed · Direct for all others" :
+            "No open POP met the improvement threshold. Staying direct.";
+        RouteResults = RouteResults.Select(row => row with
+        {
+            Active = _routes.Active.GetValueOrDefault(row.Pop)?.Name ?? "Direct"
+        }).ToArray();
         foreach (var row in AllServers)
         {
             var ids = _winners.Keys.Where(p => row.RelayModels.Any(r => p.Addresses.Contains(r.IPv4))).Select(p => p.Id);
-            row.RouteSummary = RouteResults.FirstOrDefault(r => ids.Contains(r.Pop) && _routes.Active.GetValueOrDefault(r.Pop)?.Name == r.Path)?.Comparison ?? "";
+            row.RouteSummary = RouteResults.FirstOrDefault(r => ids.Contains(r.Pop) && r.Path == r.Active)?.Comparison ??
+                (RouteResults.Count == 0 ? "" : "Direct");
         }
     }
 
@@ -341,13 +397,16 @@ public partial class MainShellViewModel
         try
         {
             _winners.Clear();
-            _profiles.Clear();
             _routeGame = "";
             RouteResults = [];
-            ProfileSummary = "Import a WireGuard .conf to compare paths.";
             foreach (var row in AllServers) row.RouteSummary = "";
             await _routes.Clear(recover);
-            if (recover) await RouteTools.ClearBlock();
+            if (recover)
+            {
+                await RouteTools.ClearBlock();
+                RecoveryHint = "No ServerPicker+ split-route tunnels remain.";
+            }
+            UpdateProfiles();
             RouteStatus = "Direct · No tunnel active";
             if (recover) AddToast("Routing reset", "Removed ServerPicker+ temporary routes.", ToastSeverity.Success);
         }

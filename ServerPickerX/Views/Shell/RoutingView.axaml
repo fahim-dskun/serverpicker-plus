@@ -56,30 +56,78 @@
             </Border>
             <Border Classes="panel">
                 <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="5">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel Spacing="4">
                             <TextBlock Text="Split routes" FontWeight="SemiBold" FontSize="16" />
-                            <TextBlock Classes="note" Foreground="{DynamicResource SemanticGreenBrush}" Text="{Binding RouteStatus}" />
+                            <TextBlock Classes="note" Text="{Binding ProviderStatus}" />
                         </StackPanel>
-                        <Button Grid.Column="1" Classes="oled-btn" Command="{Binding DisconnectRoutingCommand}" Content="Disconnect" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button Classes="oled-primary-btn" IsVisible="{Binding OfferWireGuard}" Command="{Binding InstallWireGuardCommand}" Content="Install WireGuard" />
+                            <Button Classes="oled-btn" Command="{Binding CheckWireGuardCommand}" Content="Re-check" IsEnabled="{Binding !Benchmarking}" />
+                            <Button Classes="oled-btn" Command="{Binding DisconnectRoutingCommand}" Content="Disconnect" IsVisible="{Binding HasRouteProfiles}" />
+                        </StackPanel>
                     </Grid>
-                    <TextBlock Classes="note" Text="{Binding PlatformHint}" />
-                    <TextBlock Classes="note" Text="{Binding WarpStatus}" />
-                    <StackPanel Spacing="12" IsVisible="{Binding TunnelAvailable}">
-                        <TextBlock Text="{Binding ProfileSummary}" TextWrapping="Wrap" />
-                        <WrapPanel IsEnabled="{Binding !Benchmarking}">
-                            <Button Classes="oled-btn" Content="Import .conf" Click="Import" Margin="0,0,10,0" />
-                            <Button Classes="oled-success-btn" Content="Compare &amp; Use Best" Command="{Binding CompareRoutesCommand}" Margin="0,0,16,0" />
+                    <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding RouteStatus}" />
+                    <StackPanel Spacing="10" IsEnabled="{Binding !Benchmarking}">
+                        <WrapPanel IsEnabled="{Binding !AddingWarp}">
+                            <Button Classes="oled-btn" Content="Add Free Cloudflare WARP" Command="{Binding ShowWarpCommand}" IsVisible="{Binding !CanForgetWarp}" Margin="0,0,8,4" />
+                            <Button Classes="oled-btn" Content="Import WireGuard .conf" Click="Import" Margin="0,0,8,4" />
+                            <Button Classes="oled-btn" Content="Forget WARP" IsVisible="{Binding CanForgetWarp}" Command="{Binding ForgetWarpCommand}" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <StackPanel IsVisible="{Binding ShowWarpConsent}" Spacing="8">
+                            <TextBlock Classes="note" Text="Register a public key with Cloudflare for free WARP. This unofficial integration may be unavailable. Your private key stays on this device." />
+                            <WrapPanel>
+                                <Button Classes="oled-btn" Content="Read WARP Terms" Command="{Binding WarpTermsCommand}" Margin="0,0,8,0" />
+                                <Button Classes="oled-primary-btn" Content="Accept Terms &amp; Register" Command="{Binding RegisterWarpCommand}" Margin="0,0,8,0" />
+                                <Button Classes="oled-btn" Content="Cancel" Command="{Binding CancelWarpCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock Classes="note" Text="Use a single-peer IPv4 config from Proton VPN, Mullvad, Surfshark, NordVPN if available, or a VPS. Imported DNS, routes and scripts are ignored." />
+                        <TextBlock Classes="note" Text="{Binding ProfileHint}" />
+                        <ItemsControl ItemsSource="{Binding RouteProfiles}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ProfileRow">
+                                    <Border Padding="12,8" Background="{DynamicResource OledElevatedBrush}" CornerRadius="7" Margin="0,2">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Classes="note" Text="{Binding Status}" Foreground="{DynamicResource SemanticGreenBrush}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <WrapPanel IsVisible="{Binding HasRouteProfiles}">
+                            <Button Classes="oled-success-btn" Content="Compare &amp; Use Best" IsEnabled="{Binding TunnelAvailable}" Command="{Binding CompareRoutesCommand}" Margin="0,0,16,0" />
                             <TextBlock Classes="note" VerticalAlignment="Center" Text="Minimum gain (ms)" Margin="0,0,8,0" />
                             <NumericUpDown Value="{Binding ImprovementMs}" Minimum="1" Maximum="100" Width="86" />
                         </WrapPanel>
-                        <ProgressBar Height="2" IsIndeterminate="{Binding Benchmarking}" IsVisible="{Binding Benchmarking}" />
+                        <TextBlock Classes="note" IsVisible="{Binding HasRouteProfiles}" Text="Compare between matches. Each profile briefly carries traffic to open Valve relay IPs. A path can also win by reducing loss without adding latency." />
+                    </StackPanel>
+                    <ProgressBar Height="2" IsIndeterminate="{Binding Benchmarking}" IsVisible="{Binding Benchmarking}" />
+                    <StackPanel Spacing="8" IsVisible="{Binding HasRouteResults}">
+                        <Separator Height="1" Background="{DynamicResource OledBorderBrush}" />
+                        <Grid ColumnDefinitions="1.1*,1.3*,1.3*,0.7*,1*" ColumnSpacing="8">
+                            <TextBlock Classes="note" Text="Server" />
+                            <TextBlock Grid.Column="1" Classes="note" Text="Direct" />
+                            <TextBlock Grid.Column="2" Classes="note" Text="Routed" />
+                            <TextBlock Grid.Column="3" Classes="note" Text="Delta" />
+                            <TextBlock Grid.Column="4" Classes="note" Text="Active path" />
+                        </Grid>
                         <ItemsControl ItemsSource="{Binding RouteResults}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RouteResult">
-                                    <Grid ColumnDefinitions="65,*" Margin="0,6">
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding Pop}" />
-                                        <TextBlock Grid.Column="1" Classes="note" Text="{Binding Comparison}" />
+                                    <Grid ColumnDefinitions="1.1*,1.3*,1.3*,0.7*,1*" Margin="0,6" ColumnSpacing="8" ToolTip.Tip="{Binding Comparison}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Server}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Pop}" Classes="note" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Classes="note" Text="{Binding Direct}" />
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="{Binding Routed}" Classes="note" />
+                                            <TextBlock Text="{Binding Path}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Classes="note" Text="{Binding Delta}" />
+                                        <TextBlock Grid.Column="4" Classes="note" Foreground="{DynamicResource SemanticGreenBrush}" Text="{Binding Active}" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

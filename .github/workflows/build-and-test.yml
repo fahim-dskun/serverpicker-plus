@@ -49,6 +49,18 @@ jobs:
         run: |
           dotnet build ServerPickerX.Tests.slnx -c Release -warnaserror
           dotnet test ServerPickerX.Tests.slnx -c Release --no-build
+      - name: Install the official WireGuard client on the disposable runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        shell: pwsh
+        run: |
+          $msi = Join-Path $env:RUNNER_TEMP 'wireguard-amd64-1.1.1.msi'
+          Invoke-WebRequest https://download.wireguard.com/windows-client/wireguard-amd64-1.1.1.msi -OutFile $msi
+          if ((Get-FileHash $msi).Hash -ne '7BFED60AD61B785C914B38B61555A975488E1D3EC472DBFB2FCDF498FCA75242') { throw 'Installer hash mismatch' }
+          $sig = Get-AuthenticodeSignature $msi
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike 'CN=WireGuard LLC,*') { throw 'Installer signature mismatch' }
+          $result = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart DO_NOT_LAUNCH=1" -WindowStyle Hidden -PassThru -Wait
+          if ($result.ExitCode -ne 0) { throw "WireGuard installer returned $($result.ExitCode)" }
+          dotnet test ServerPickerX.Tests.slnx -warnaserror -p:DefineConstants=WG_SMOKE --filter FullyQualifiedName~WindowsServiceSmoke
       - name: Verify read-only ETW startup and shutdown
         run: dotnet test ServerPickerX.Tests.slnx -warnaserror -p:DefineConstants=ROUTE_LIVE --filter FullyQualifiedName~NativeRouteSmoke
       - name: Exercise the live party with two simulated desktops
