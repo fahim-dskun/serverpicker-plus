@@ -254,6 +254,7 @@ public partial class MainShellViewModel
         Recommendations = RefreshingPings ? [] : PartyOptimalServerService.Rank(count, rows)
             .Select((pick, i) => new PartyCard(i + 1, _clusters.First(s => s.Name == pick.Id),
                 pick.Label(count), pick.Max > 185, Members.Select(m => Latency(m, [pick.Id])).ToArray())).ToList();
+        if (!RefreshingPings) AppLog.Info("Party", $"Optimal Server: {count} reports, {Recommendations.Count} picks.");
         if (!RefreshingPings && Recommendations.Count == 0)
             PingProgress += "  ·  No shared reachable server. Try refreshing.";
     }

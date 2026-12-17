@@ -21,7 +21,7 @@
 
 # ServerPicker+
 
-Testing [v1.2.1](https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2.1)? See the [routing preview](#routing-preview). Installed v1.2 users can enable **Include Beta Updates** and check for updates. The downloads below are for stable v1.1.0.
+Testing [v1.2.2](https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2.2)? See the [routing preview](#routing-preview). Installed v1.2 and v1.2.1 users can enable **Include Beta Updates** and check for updates. The downloads below are for stable v1.1.0.
 
 Games like Counter-Strike 2 and Deadlock don't let you pick a specific matchmaking region out of the box. That gets annoying fast when you queue late at night into faraway servers, or when you play with friends in different regions and matchmaking keeps dropping everyone on a server that only works well for one person.
 
@@ -163,6 +163,16 @@ Open **Party → Optimal Server** to see up to five choices. Players share their
 
 Hosts can check several picks and apply the selection together. **Use Only** opens just one. Hover over the party maximum on **Servers** for individual results. Reports include an optional list of routed cluster IDs. Older clients send only latency.
 
+## Troubleshooting a route
+
+Run **Settings → Diagnostics**. **Active Conflicts** shows VPNs carrying sampled internet or Valve traffic, running route optimizers, proxy settings and firewall policies that may affect the app. A running booster is a reason to check your setup, not proof that it intercepted a packet. The scan reads network settings without changing them. It reports unavailable checks separately.
+
+A ZeroTier, Hamachi, Radmin or Tailscale interface normally appears under **Virtual networks and other information**. If a mesh network carries an exit or game route, the app moves it to Active Conflicts. ServerPicker+ split tunnels stay informational. Dormant network filters are ignored.
+
+If a WARP request fails, open **Settings → About → Open Log Directory** and look for `[WARP]` in `server_picker_plus_log.txt`. The log includes the HTTP status, Cloudflare request ID when returned and a short error category. A 429 means you should wait before retrying. You can also import a WireGuard profile. Registration uses Cloudflare's consumer protocol and can change without notice.
+
+The app keeps the current log and four older files, up to 5 MiB each. Check the relevant lines before sharing them. Never attach your settings, invite, account credentials or WireGuard profile to a bug report.
+
 ## Routing preview
 
 Open **Routing → Start Monitoring** with the game selected. Windows checks UDP endpoints for the selected game's process using ETW. Linux checks refreshed UDP entries in conntrack, which cannot identify the process. Ingress is inferred from traffic to the official Valve relay list. ICMP probes may be filtered and measure relay health, not in-game packet loss. On Windows the monitor can also read new lines in an existing CS2 or Deadlock console log when the command line in the log confirms `-condebug`.
@@ -282,7 +292,7 @@ Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/pub
 
 ## Release builds
 
-Pushes to `develop` test both platforms and build the packages. To publish a testing build, run **Tag a release** on `develop` with the tag (for example, `v1.2.1`). The workflow compares it with `1.2.1`, packs the normalized version, verifies the uploaded checksums and marks the release as a GitHub pre-release. Promotion is manual.
+Pushes to `develop` test both platforms and build the packages. To publish a testing build, run **Tag a release** on `develop` with the tag (for example, `v1.2.2`). The workflow compares it with `1.2.2`, packs the normalized version, verifies the uploaded checksums and marks the release as a GitHub pre-release. Promotion is manual.
 
 ## Credits
 

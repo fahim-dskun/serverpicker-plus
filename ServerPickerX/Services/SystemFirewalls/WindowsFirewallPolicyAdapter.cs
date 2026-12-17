@@ -134,7 +134,7 @@ namespace ServerPickerX.Services.SystemFirewalls
         }
 
         [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "COM activation via CLSID for INetFwPolicy2 with BuiltInComInteropSupport and EmbedInteropTypes.")]
-        private static INetFwPolicy2 CreatePolicy()
+        internal static INetFwPolicy2 CreatePolicy()
         {
             Type? policyType = Type.GetTypeFromCLSID(new Guid("E2B3C97F-6AE1-41AC-817A-F6F92166D7DD"));
             if (policyType == null)

@@ -52,7 +52,7 @@ public class UpdateFeedTests
     public async Task VerifyPublishedChannels()
     {
         Assert.Equal("1.1.0", await Latest(false));
-        Assert.Equal("1.2.1", await Latest(true));
+        Assert.Equal("1.2.2", await Latest(true));
     }
 #endif
 }

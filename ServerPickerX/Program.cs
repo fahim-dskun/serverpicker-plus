@@ -16,8 +16,23 @@ namespace ServerPickerX
         public static void Main(string[] args)
         {
             VelopackApp.Build().Run();
+            AppLog.Sink = new Services.Loggers.FileLoggerService();
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                if (e.ExceptionObject is Exception error) AppLog.Failure("Unhandled", error);
+            };
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, e) => AppLog.Failure("Task", e.Exception);
             if (WindowsUpdater.Launch(ref args)) return;
-            Environment.ExitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => AppLog.Failure("UI", e.Exception);
+#if DEBUG
+            const string mode = "Dev";
+#else
+            string mode = WindowsUpdater.Installed ? "Velopack" : "Portable";
+#endif
+            AppLog.Info("Lifecycle", $"Starting {AppMetadata.ReleaseBrandLabel} on {Environment.OSVersion}, {mode}, elevated={Environment.IsPrivilegedProcess}");
+            if (args.Length > 0 && Services.Party.PartyProtocol.Normalize(args[0]) != null) AppLog.Info("Invite", "Launch with invite.");
+            try { Environment.ExitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
+            finally { AppLog.Info("Lifecycle", $"Shutdown, code {Environment.ExitCode}."); }
         }
 
         public static AppBuilder BuildAvaloniaApp()

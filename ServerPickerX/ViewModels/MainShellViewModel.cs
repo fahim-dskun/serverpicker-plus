@@ -509,6 +509,9 @@ namespace ServerPickerX.ViewModels
 
         public ObservableCollection<DiagnosticCheckItem> DiagnosticChecks { get; } = [];
         public ObservableCollection<FirewallOwnershipRule> InspectedOwnedRules { get; } = [];
+        [ObservableProperty] private bool noActiveConflicts;
+        [ObservableProperty] private bool incompleteScan;
+        public ObservableCollection<string> NetworkNotes { get; } = [];
         public ObservableCollection<string> DetectedConflicts { get; } = [];
 
         [ObservableProperty]
@@ -677,6 +680,7 @@ namespace ServerPickerX.ViewModels
         private async Task RefreshGlobalOwnershipCountsAsync(CancellationToken ct = default)
         {
             FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, ct);
+            AppLog.Info("Firewall", $"Inspection succeeded={inspection.Succeeded}, rules={inspection.Rules.Count}.");
             if (!inspection.Succeeded)
             {
                 return;
@@ -1224,6 +1228,7 @@ namespace ServerPickerX.ViewModels
             }
 
             FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, ct);
+            AppLog.Info("Firewall", $"Inspection succeeded={inspection.Succeeded}, rules={inspection.Rules.Count}.");
             if (!inspection.Succeeded)
             {
                 // Failed firewall inspection must never report servers as Unblocked; mark Unknown instead
@@ -1557,7 +1562,12 @@ namespace ServerPickerX.ViewModels
             CancellationToken ct = _pingCts.Token;
 
             List<ServerModel> snapshot = [.. AllServers];
-            await Task.WhenAll(snapshot.Select(s => s.PingServerAsync(_pingProbeService, ct)));
+            AppLog.Info("Ping", $"Refreshing {snapshot.Count} servers.");
+            try { await Task.WhenAll(snapshot.Select(s => s.PingServerAsync(_pingProbeService, ct))); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { AppLog.Info("Ping", "Canceled."); return; }
+            catch (Exception ex) { AppLog.Failure("Ping", ex); return; }
+            AppLog.Info("Ping", ct.IsCancellationRequested ? "Canceled." :
+                $"Reachable {snapshot.Count(s => s.Reachability == ServerReachability.Reachable)}/{snapshot.Count}.");
 
             if (!ct.IsCancellationRequested)
             {
@@ -1606,6 +1616,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task ConfirmBlockAllAsync()
         {
+            AppLog.Info("Firewall", "Block All confirmed.");
             ShowBlockAllConfirmDialog = false;
             List<ServerModel> targets = _pendingBlockAllTargets;
             _pendingBlockAllTargets = [];
@@ -1687,6 +1698,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand(CanExecute = nameof(CanUnblockAll))]
         private async Task UnblockAllAsync()
         {
+            AppLog.Info("Firewall", "Unblock All requested.");
             if (SelectedGame == null || IsBusyOperation || AllServers.Count == 0)
             {
                 return;
@@ -1730,6 +1742,7 @@ namespace ServerPickerX.ViewModels
         private Task UseOnlyThisServerAsync(ServerModel? target)
         {
             if (!CanEditRules || target == null || !AllServers.Contains(target)) return Task.CompletedTask;
+            AppLog.Info("Firewall", "Only use selected servers (Block Others).");
             if (!target.IsSelected)
                 foreach (var row in AllServers) row.IsSelected = row == target;
             return UseSelectedAsync();
@@ -1744,6 +1757,7 @@ namespace ServerPickerX.ViewModels
                 _activeServerDataService == null || selected.Length == 0) return;
             var game = SelectedGame;
             var catalog = _activeServerDataService.GetServerData();
+            AppLog.Info("Firewall", $"{(toggle ? "Toggle Selected" : "Use Selected")}, count={selected.Length}.");
             var scope = new Services.Party.PartyFirewall(_firewallService);
             IsBusyOperation = true;
             try
@@ -2315,6 +2329,7 @@ namespace ServerPickerX.ViewModels
             _audioService.Play(TactileSoundKind.ButtonClick);
             IsPresetJsonImportMode = false;
             PresetJsonPayload = _presetService.ExportPresetsToJson(Presets.ToList());
+            AppLog.Info("Preset", $"Exported {Presets.Count} presets.");
             PresetJsonFeedback = $"Exported {Presets.Count} preset(s). Copy JSON below.";
             ShowPresetJsonDialog = true;
         }
@@ -2336,6 +2351,7 @@ namespace ServerPickerX.ViewModels
         private async Task ConfirmImportPresetsAsync()
         {
             PresetImportResult result = await _presetService.ImportPresetsFromJsonAsync(PresetJsonPayload);
+            AppLog.Info("Preset", $"Import succeeded={result.Succeeded}, count={result.ImportedCount}.");
             if (result.Succeeded)
             {
                 LoadPresetsForCurrentGame();
@@ -2497,9 +2513,11 @@ namespace ServerPickerX.ViewModels
             }
 
             IsRunningDiagnostics = true;
+            NoActiveConflicts = IncompleteScan = false;
+            AppLog.Info("Diagnostics", "Starting read-only scan.");
             try
             {
-                NetworkDiagnosticsReport report = await _diagnosticsService.RunDiagnosticsAsync();
+                NetworkDiagnosticsReport report = await _diagnosticsService.RunDiagnosticsAsync(activeRelays: Catalog().SelectMany(p => p.Addresses).ToArray());
                 DiagnosticChecks.Clear();
                 foreach (DiagnosticCheckItem item in report.Checks)
                 {
@@ -2512,6 +2530,10 @@ namespace ServerPickerX.ViewModels
                     InspectedOwnedRules.Add(rule);
                 }
 
+                NetworkNotes.Clear();
+                foreach (var note in report.NetworkNotes) NetworkNotes.Add(note);
+                NoActiveConflicts = report.ConflictScanComplete && report.DetectedConflicts.Count == 0;
+                IncompleteScan = !report.ConflictScanComplete;
                 DetectedConflicts.Clear();
                 foreach (string conflict in report.DetectedConflicts)
                 {
@@ -2520,6 +2542,12 @@ namespace ServerPickerX.ViewModels
 
                 DiagnosticsTimestampText = $"Last checked: {report.GeneratedAtUtc.ToLocalTime():HH:mm:ss}";
                 RecordActivity("Diagnostics", "Completed read-only network diagnostics.", ToastSeverity.Info);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Failure("Diagnostics", ex);
+                IncompleteScan = true;
+                DiagnosticsTimestampText = "Scan interrupted. Try again.";
             }
             finally
             {
@@ -2530,7 +2558,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task ExportDiagnosticsReportAsync()
         {
-            NetworkDiagnosticsReport report = await _diagnosticsService.RunDiagnosticsAsync();
+            NetworkDiagnosticsReport report = await _diagnosticsService.RunDiagnosticsAsync(activeRelays: Catalog().SelectMany(p => p.Addresses).ToArray());
             string text = _diagnosticsService.FormatReportText(report);
             string filePath = Path.Combine(
                 AppPaths.GetLogsDirectory(),
@@ -2545,6 +2573,7 @@ namespace ServerPickerX.ViewModels
         private async Task FlushDnsCacheAsync()
         {
             NetworkRepairActionResult res = await _repairService.FlushDnsCacheAsync();
+            AppLog.Info("Repair", $"FlushDnsCacheAsync succeeded={res.Succeeded}.");
             NetworkRepairStatusMessage = res.Message;
             _audioService.Play(res.Succeeded ? TactileSoundKind.Confirm : TactileSoundKind.Error);
             AddToast(res.Succeeded ? "DNS Flushed" : "DNS Flush Failed", res.Message, res.Succeeded ? ToastSeverity.Success : ToastSeverity.Error);
@@ -2560,6 +2589,7 @@ namespace ServerPickerX.ViewModels
                 return;
             }
             NetworkRepairActionResult res = await _repairService.RepairManagedFirewallStateAsync();
+            AppLog.Info("Repair", $"RepairManagedFirewallStateAsync succeeded={res.Succeeded}.");
             NetworkRepairStatusMessage = res.Message;
             await RefreshServerFirewallStatesAsync();
             await RunDiagnosticsAsync();
@@ -2571,6 +2601,7 @@ namespace ServerPickerX.ViewModels
         {
             _audioService.Play(TactileSoundKind.ButtonClick);
             NetworkRepairActionResult res = await _repairService.OpenNetworkAdapterSettingsAsync();
+            AppLog.Info("Repair", $"OpenNetworkAdapterSettingsAsync succeeded={res.Succeeded}.");
             NetworkRepairStatusMessage = res.Message;
         }
 
@@ -2579,6 +2610,7 @@ namespace ServerPickerX.ViewModels
         {
             _audioService.Play(TactileSoundKind.ButtonClick);
             NetworkRepairActionResult res = await _repairService.OpenOsNetworkTroubleshooterAsync();
+            AppLog.Info("Repair", $"OpenOsNetworkTroubleshooterAsync succeeded={res.Succeeded}.");
             NetworkRepairStatusMessage = res.Message;
         }
 
@@ -2597,6 +2629,7 @@ namespace ServerPickerX.ViewModels
         {
             ShowNetworkResetConfirmDialog = false;
             NetworkRepairActionResult res = await _repairService.OpenOsFullNetworkResetUiAsync();
+            AppLog.Info("Repair", $"OpenOsFullNetworkResetUiAsync succeeded={res.Succeeded}.");
             NetworkRepairStatusMessage = res.Message;
         }
 
@@ -2624,6 +2657,7 @@ namespace ServerPickerX.ViewModels
         [RelayCommand]
         private async Task ConfirmAppResetAsync()
         {
+            AppLog.Info("Recovery", "Application reset requested.");
             if (PartyActive || PartyConnecting)
             {
                 ShowAppResetConfirmDialog = false;
@@ -2836,6 +2870,13 @@ namespace ServerPickerX.ViewModels
 
         private void RecordActivity(string category, string message, ToastSeverity severity)
         {
+            // Keep names, invites and server-supplied party messages out of persistent logs.
+            if (category != "Party")
+            {
+                if (severity == ToastSeverity.Error) AppLog.Error(category, message);
+                else if (severity == ToastSeverity.Warning) AppLog.Warn(category, message);
+                else AppLog.Info(category, message);
+            }
             var entry = new ActivityLogEntry
             {
                 Category = category,

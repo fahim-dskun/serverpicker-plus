@@ -116,7 +116,7 @@ internal sealed class FailoverGuard
             if (await changed.WaitAsync(linked.Token).ConfigureAwait(false) != current)
                 await Task.Delay(Timeout.Infinite, stop).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { if (!stop.IsCancellationRequested) AppLog.Warn("Routing", "No replacement flow after 5 seconds. Rolling back."); }
         finally { await clear(); }
     }
 }

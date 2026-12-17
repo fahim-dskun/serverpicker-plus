@@ -110,13 +110,18 @@ internal sealed class SplitRoutes(ISplitTunnel? provider = null)
     public async Task Connect(WireProfile profile, int slot, Pop[] pops, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        await _backend.ConnectAsync(profile, slot, pops, token);
+        AppLog.Info("WireGuard", $"Connecting slot {slot + 1}, {pops.Length} POPs.");
+        try { await _backend.ConnectAsync(profile, slot, pops, token); }
+        catch (Exception e) { AppLog.Failure("WireGuard", e); throw; }
+        AppLog.Info("WireGuard", OperatingSystem.IsWindows() ? "Handshake and relay routes verified." : "Routes verified.");
         foreach (var pop in pops) Active[pop.Id] = profile;
     }
 
     public async Task Clear(bool recover = false)
     {
-        await _backend.DisconnectAsync(recover);
+        try { await _backend.DisconnectAsync(recover); }
+        catch (Exception e) { AppLog.Failure("WireGuard", e); throw; }
+        if (Active.Count > 0 || recover) AppLog.Info("WireGuard", "Disconnected and cleared routes.");
         Active.Clear();
     }
 }

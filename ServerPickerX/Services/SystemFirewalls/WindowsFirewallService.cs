@@ -75,7 +75,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                 if (!_policyAdapter.IsFirewallAvailable())
                 {
                     string msg = $"Block servers failed: Windows Firewall COM interface is unavailable (elevation or firewall service may be disabled). See log: {AppPaths.GetLogFilePath()}";
-                    await _loggerService.LogErrorAsync("Block servers aborted", msg);
+                    await _loggerService.LogErrorAsync("[Firewall] Block servers aborted", msg);
                     return new FirewallOperationResult
                     {
                         Succeeded = false,
@@ -123,7 +123,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                         if (!isOwned || existingOwned == null)
                         {
                             string conflictMsg = "Existing firewall rule with matching name failed ownership verification and was preserved.";
-                            await _loggerService.LogWarningAsync($"Preserving colliding non-owned rule '{ruleName}' while blocking '{serverKey}'.");
+                            await _loggerService.LogWarningAsync($"[Firewall] Preserving colliding non-owned rule '{ruleName}' while blocking '{serverKey}'.");
                             failedItems.Add(new FirewallItemError(serverKey, conflictMsg));
                             continue;
                         }
@@ -131,7 +131,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                         if (!existingOwned.IsEnabled)
                         {
                             string disabledMsg = "Existing ServerPicker+ rule is manually disabled in Windows Firewall and was preserved.";
-                            await _loggerService.LogWarningAsync($"Preserving disabled owned rule '{ruleName}' while blocking '{serverKey}'.");
+                            await _loggerService.LogWarningAsync($"[Firewall] Preserving disabled owned rule '{ruleName}' while blocking '{serverKey}'.");
                             failedItems.Add(new FirewallItemError(serverKey, disabledMsg));
                             continue;
                         }
@@ -157,7 +157,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                     catch (Exception ex)
                     {
                         string detail = FormatExceptionDetail(ex);
-                        await _loggerService.LogErrorAsync($"Failed to add firewall rule for '{serverKey}' ({ruleName})", detail);
+                        await _loggerService.LogErrorAsync($"[Firewall] Failed to add firewall rule for '{serverKey}' ({ruleName})", detail);
                         failedItems.Add(new FirewallItemError(serverKey, detail));
                     }
                 }
@@ -188,7 +188,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                 }
                 catch (Exception ex)
                 {
-                    await _loggerService.LogWarningAsync($"Post-block verification could not re-read firewall state: {FormatExceptionDetail(ex)}");
+                    await _loggerService.LogWarningAsync($"[Firewall] Post-block verification could not re-read firewall state: {FormatExceptionDetail(ex)}");
                 }
 
                 bool allSucceeded = failedItems.Count == 0 && stateVerified;
@@ -207,7 +207,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 string detail = FormatExceptionDetail(ex);
-                await _loggerService.LogErrorAsync("Failed to block servers in Windows Firewall", detail);
+                await _loggerService.LogErrorAsync("[Firewall] Failed to block servers in Windows Firewall", detail);
                 return new FirewallOperationResult
                 {
                     Succeeded = false,
@@ -240,7 +240,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                 if (!_policyAdapter.IsFirewallAvailable())
                 {
                     string msg = $"Unblock servers failed: Windows Firewall COM interface is unavailable. See log: {AppPaths.GetLogFilePath()}";
-                    await _loggerService.LogErrorAsync("Unblock servers aborted", msg);
+                    await _loggerService.LogErrorAsync("[Firewall] Unblock servers aborted", msg);
                     return new FirewallOperationResult
                     {
                         Succeeded = false,
@@ -296,7 +296,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                     catch (Exception ex)
                     {
                         string detail = FormatExceptionDetail(ex);
-                        await _loggerService.LogErrorAsync($"Failed to remove firewall rule for '{serverKey}'", detail);
+                        await _loggerService.LogErrorAsync($"[Firewall] Failed to remove firewall rule for '{serverKey}'", detail);
                         failedItems.Add(new FirewallItemError(serverKey, detail));
                     }
                 }
@@ -327,7 +327,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                 }
                 catch (Exception ex)
                 {
-                    await _loggerService.LogWarningAsync($"Post-unblock verification could not re-read firewall state: {FormatExceptionDetail(ex)}");
+                    await _loggerService.LogWarningAsync($"[Firewall] Post-unblock verification could not re-read firewall state: {FormatExceptionDetail(ex)}");
                 }
 
                 bool allUnblocked = failedItems.Count == 0 && stateVerified;
@@ -346,7 +346,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 string detail = FormatExceptionDetail(ex);
-                await _loggerService.LogErrorAsync("Failed to unblock servers in Windows Firewall", detail);
+                await _loggerService.LogErrorAsync("[Firewall] Failed to unblock servers in Windows Firewall", detail);
                 return new FirewallOperationResult
                 {
                     Succeeded = false,
@@ -390,7 +390,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 string detail = FormatExceptionDetail(ex);
-                await _loggerService.LogErrorAsync("Failed to inspect Windows Firewall owned rules", detail);
+                await _loggerService.LogErrorAsync("[Firewall] Failed to inspect Windows Firewall owned rules", detail);
                 return new FirewallInspectionResult
                 {
                     Succeeded = false,
@@ -481,7 +481,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                     catch (Exception ex)
                     {
                         string detail = FormatExceptionDetail(ex);
-                        await _loggerService.LogErrorAsync($"Failed to remove owned rule '{target.RuleName}'", detail);
+                        await _loggerService.LogErrorAsync($"[Firewall] Failed to remove owned rule '{target.RuleName}'", detail);
                         errors.Add(new FirewallItemError(target.RuleName, detail));
                     }
                 }
@@ -510,7 +510,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 string detail = FormatExceptionDetail(ex);
-                await _loggerService.LogErrorAsync("Failed during application-scoped Windows Firewall cleanup", detail);
+                await _loggerService.LogErrorAsync("[Firewall] Failed during application-scoped Windows Firewall cleanup", detail);
                 return new FirewallCleanupResult
                 {
                     Succeeded = false,
@@ -579,7 +579,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                     catch (Exception ex)
                     {
                         string detail = FormatExceptionDetail(ex);
-                        await _loggerService.LogErrorAsync($"Failed to remove verified rule '{ruleName}'", detail);
+                        await _loggerService.LogErrorAsync($"[Firewall] Failed to remove verified rule '{ruleName}'", detail);
                         errors.Add(new FirewallItemError(ruleName, detail));
                     }
                 }
@@ -597,7 +597,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 string detail = FormatExceptionDetail(ex);
-                await _loggerService.LogErrorAsync("Failed during targeted Windows Firewall rule removal", detail);
+                await _loggerService.LogErrorAsync("[Firewall] Failed during targeted Windows Firewall rule removal", detail);
                 return new FirewallCleanupResult
                 {
                     Succeeded = false,
@@ -637,7 +637,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                     : detail);
             }
 
-            await _loggerService.LogInfoAsync($"Application-scoped firewall cleanup removed {cleanup.RemovedCount} rule(s).");
+            await _loggerService.LogInfoAsync($"[Firewall] Application-scoped firewall cleanup removed {cleanup.RemovedCount} rule(s).");
 
             await _messageBoxService.ShowMessageBoxAsync(
                 _localizationService.GetLocaleValue("MessageBoxInfoTitle"),

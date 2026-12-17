@@ -38,7 +38,9 @@ public partial class MainShellViewModel
         VersionCheckStatusMessage = "Checking GitHub releases…";
         try
         {
+            AppLog.Info("Updates", $"Checking GitHub, beta={IncludeBetaUpdates}, manual={manual}");
             var result = await _versionService.CheckForUpdatesAsync(isManual: manual);
+            AppLog.Info("Updates", $"Result {result.Status}, current={result.CurrentVersion}, latest={result.LatestVersion}");
             if (generation != _checkGeneration) return;
             VersionCheckStatusMessage = result.Message;
             if (manual)
@@ -50,6 +52,7 @@ public partial class MainShellViewModel
             try { package = await WindowsUpdater.AvailableAsync(IncludeBetaUpdates); }
             catch (Exception ex) { await _logger.LogWarningAsync($"Could not read the Windows update feed: {ex.Message}"); }
             if (generation != _checkGeneration) return;
+            AppLog.Info("Updates", $"Velopack target {package ?? "unavailable"}.");
             _canInstall = package == result.LatestVersion;
             _releaseUrl = result.ReleaseUrl.StartsWith(AppMetadata.ReleasesUrl + "/tag/", StringComparison.Ordinal)
                 ? result.ReleaseUrl : AppMetadata.ReleasesUrl;

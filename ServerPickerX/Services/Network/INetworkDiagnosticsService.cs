@@ -9,6 +9,8 @@ using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
+using ServerPickerX.Services.Routing;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -37,12 +39,14 @@ namespace ServerPickerX.Services.Network
         public bool IsPreviewSimulated { get; init; }
         public IReadOnlyList<DiagnosticCheckItem> Checks { get; init; } = [];
         public IReadOnlyList<FirewallOwnershipRule> OwnedRules { get; init; } = [];
+        public bool ConflictScanComplete { get; init; } = true;
+        public IReadOnlyList<string> NetworkNotes { get; init; } = [];
         public IReadOnlyList<string> DetectedConflicts { get; init; } = [];
     }
 
     public interface INetworkDiagnosticsService
     {
-        Task<NetworkDiagnosticsReport> RunDiagnosticsAsync(CancellationToken cancellationToken = default);
+        Task<NetworkDiagnosticsReport> RunDiagnosticsAsync(CancellationToken cancellationToken = default, string[]? activeRelays = null);
         string FormatReportText(NetworkDiagnosticsReport report);
     }
 
@@ -62,10 +66,10 @@ namespace ServerPickerX.Services.Network
             _firewallService = firewallService;
         }
 
-        public async Task<NetworkDiagnosticsReport> RunDiagnosticsAsync(CancellationToken cancellationToken = default)
+        public async Task<NetworkDiagnosticsReport> RunDiagnosticsAsync(CancellationToken cancellationToken = default, string[]? activeRelays = null)
         {
             var checks = new List<DiagnosticCheckItem>();
-            var conflicts = new List<string>();
+            var relays = (activeRelays ?? []).Where(Pop.IsPublic).ToHashSet();
 
             // 1. Internet connectivity
             bool hasNetworkInterface = NetworkInterface.GetIsNetworkAvailable();
@@ -149,6 +153,16 @@ namespace ServerPickerX.Services.Network
                 using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid=730");
                 req.Headers.UserAgent.ParseAdd(AppMetadata.UserAgent);
                 using HttpResponseMessage resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (resp.IsSuccessStatusCode)
+                {
+                    using var catalog = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(cancellationToken),
+                        cancellationToken: cancellationToken);
+                    foreach (var pop in catalog.RootElement.GetProperty("pops").EnumerateObject())
+                        if (pop.Value.TryGetProperty("relays", out var addresses) && addresses.ValueKind == JsonValueKind.Array)
+                            foreach (var address in addresses.EnumerateArray())
+                                if (address.TryGetProperty("ipv4", out var value) && value.GetString() is { } ip && Pop.IsPublic(ip))
+                                    relays.Add(ip);
+                }
                 checks.Add(new DiagnosticCheckItem
                 {
                     Name = "Steam SDR API",
@@ -189,28 +203,24 @@ namespace ServerPickerX.Services.Network
                         : $"Firewall inspection failed: {fwInspection.ErrorMessage}")
             });
 
-            // 6. Read-only VPN / Virtual Adapter / Legacy Conflict Checks
-            foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+            ConflictScan scan;
+            try
             {
-                if (ni.OperationalStatus != OperationalStatus.Up)
-                {
-                    continue;
-                }
-
-                string desc = $"{ni.Name} {ni.Description}".ToLowerInvariant();
-                if (desc.Contains("wireguard") || desc.Contains("openvpn") || desc.Contains("tailscale") ||
-                    desc.Contains("nord") || desc.Contains("proton") || desc.Contains("mullvad") ||
-                    desc.Contains("wintun") || desc.Contains("tap-windows") || desc.Contains("vpn"))
-                {
-                    conflicts.Add($"Active VPN / Tunnel interface detected: '{ni.Name}' ({ni.Description}). VPN routing may bypass or alter Steam relay selection.");
-                }
+                scan = await Task.Run(() => NetworkPolicyProbe.Scan(relays.ToArray(), cancellationToken), cancellationToken)
+                    .WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
             }
-
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                scan = new ConflictScan();
+                scan.Unavailable("Network policy checks", ex);
+            }
+            if (!fwAvailable) scan.Unavailable("Firewall rule inspection");
             if (legacyCount > 0)
-            {
-                conflicts.Add($"{legacyCount} legacy Server Picker X rule(s) detected. Review or clean them up under Recovery to avoid stale blocks.");
-            }
-
+                scan.Finding("Server Picker X", $"{legacyCount} active legacy rules. Review them under Recovery.");
+            foreach (var item in checks) AppLog.Info("Diagnostics", $"{item.Name}: {item.StatusText}");
+            foreach (var warning in scan.Warnings) AppLog.Warn("Diagnostics", $"Active conflict: {warning}");
+            foreach (var note in scan.Notes) AppLog.Info("Diagnostics", $"Information: {note}");
+            AppLog.Info("Diagnostics", $"Scan complete={scan.Complete}, {scan.Warnings.Length} conflicts, {scan.Notes.Length} notes.");
             return new NetworkDiagnosticsReport
             {
                 GeneratedAtUtc = DateTime.UtcNow,
@@ -218,7 +228,9 @@ namespace ServerPickerX.Services.Network
                 IsPreviewSimulated = false,
                 Checks = checks,
                 OwnedRules = ownedRules,
-                DetectedConflicts = conflicts
+                ConflictScanComplete = scan.Complete,
+                NetworkNotes = scan.Notes,
+                DetectedConflicts = scan.Warnings
             };
         }
 
@@ -257,6 +269,9 @@ namespace ServerPickerX.Services.Network
                 }
             }
 
+            if (!report.ConflictScanComplete) sb.AppendLine("Some checks were unavailable.");
+            sb.AppendLine("--- Virtual networks and other information ---");
+            foreach (var note in report.NetworkNotes) sb.AppendLine("- " + note);
             return sb.ToString();
         }
 
@@ -294,7 +309,7 @@ namespace ServerPickerX.Services.Network
             _firewallService = firewallService;
         }
 
-        public async Task<NetworkDiagnosticsReport> RunDiagnosticsAsync(CancellationToken cancellationToken = default)
+        public async Task<NetworkDiagnosticsReport> RunDiagnosticsAsync(CancellationToken cancellationToken = default, string[]? activeRelays = null)
         {
             IReadOnlyList<FirewallOwnershipRule> owned = await _firewallService.GetOwnedRulesAsync(true, cancellationToken);
             int appOwnedCount = owned.Count(r => r.Origin == FirewallRuleOrigin.ServerPickerPlus);

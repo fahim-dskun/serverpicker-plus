@@ -143,7 +143,7 @@ namespace ServerPickerX.Services.Versions
 
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
-                    await _logger.LogInfoAsync("Version check: no published releases found on GitHub.");
+                    await _logger.LogInfoAsync("[Updates] Version check: no published releases found on GitHub.");
                     return new VersionCheckResult
                     {
                         Status = VersionCheckStatus.NoReleasesFound,
@@ -155,7 +155,7 @@ namespace ServerPickerX.Services.Versions
 
                 if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
                 {
-                    await _logger.LogWarningAsync($"Version check rate-limited ({(int)response.StatusCode}).");
+                    await _logger.LogWarningAsync($"[Updates] Version check rate-limited ({(int)response.StatusCode}).");
                     return new VersionCheckResult
                     {
                         Status = VersionCheckStatus.RateLimited,
@@ -167,7 +167,7 @@ namespace ServerPickerX.Services.Versions
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    await _logger.LogWarningAsync($"Version check failed with HTTP {(int)response.StatusCode}.");
+                    await _logger.LogWarningAsync($"[Updates] Version check failed with HTTP {(int)response.StatusCode}.");
                     return new VersionCheckResult
                     {
                         Status = VersionCheckStatus.NetworkError,
@@ -242,7 +242,7 @@ namespace ServerPickerX.Services.Versions
 
                 if (!TryParseSemVer(rawTag, out SemanticVersion? latestVersion) || latestVersion == null)
                 {
-                    await _logger.LogWarningAsync($"Version check encountered invalid release tag: '{rawTag ?? "null"}'.");
+                    await _logger.LogWarningAsync($"[Updates] Version check encountered invalid release tag: '{rawTag ?? "null"}'.");
                     return new VersionCheckResult
                     {
                         Status = VersionCheckStatus.InvalidReleaseTag,
@@ -280,7 +280,7 @@ namespace ServerPickerX.Services.Versions
             }
             catch (Exception ex)
             {
-                await _logger.LogWarningAsync($"Version check skipped due to error: {ex.Message}");
+                await _logger.LogWarningAsync($"[Updates] Version check skipped due to error: {ex.Message}");
                 return new VersionCheckResult
                 {
                     Status = VersionCheckStatus.NetworkError,
@@ -376,7 +376,7 @@ namespace ServerPickerX.Services.Versions
             }
 
             Version? version = typeof(VersionService).Assembly.GetName().Version;
-            return version != null ? version.ToString(3) : "1.2.1";
+            return version != null ? version.ToString(3) : "1.2.2";
         }
     }
 }

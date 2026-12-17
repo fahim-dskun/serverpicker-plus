@@ -54,11 +54,11 @@ namespace ServerPickerX.Services.Localizations
                     _currentLocaleResource = new ResourceInclude(resourceUri) { Source = resourceUri };
                 }
 
-                await _loggerService.LogInfoAsync($"Successfully changed locale to {language}");
+                await _loggerService.LogInfoAsync($"[Locale] Successfully changed locale to {language}");
             }
             catch (Exception ex)
             {
-                await _loggerService.LogErrorAsync("An error has occurred while changing locale", ex.Message);
+                await _loggerService.LogErrorAsync("[Locale] An error has occurred while changing locale", ex.Message);
                 throw;
             }
         }

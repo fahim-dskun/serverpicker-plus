@@ -113,6 +113,7 @@ public partial class MainShellViewModel
 
     private async Task RunPartyAsync(string? code, IPartyConnection connection)
     {
+        AppLog.Info("Party", code == null ? "Creating room." : "Joining room.");
         PartyConnecting = true;
         CanEditRules = false;
         PartyStatus = "Connecting…";
@@ -120,6 +121,7 @@ public partial class MainShellViewModel
         try
         {
             await _partyRules!.CaptureAsync();
+            AppLog.Info("Party", "Captured pre-party firewall snapshot.");
             await connection.RunAsync(code, ReceivePartyAsync, message =>
             {
                 CanEditRules = false;
@@ -162,12 +164,14 @@ public partial class MainShellViewModel
             if (_partyRules?.HasSnapshot == true)
             {
                 await _partyRules.RestoreAsync();
+                AppLog.Info("Party", "Restored pre-party rules.");
                 reason += " Restored your previous rules.";
                 await RefreshServerFirewallStatesAsync();
                 await RefreshGlobalOwnershipCountsAsync();
             }
             RestorePending = false;
             PartyStatus = reason;
+            AppLog.Info("Party", "Disconnected.");
             RecordActivity("Party", reason, ToastSeverity.Info);
             AddToast("Party", reason, ToastSeverity.Info);
         }
@@ -177,7 +181,7 @@ public partial class MainShellViewModel
             PartyStatus = reason + " Couldn't restore your rules. Check firewall access and retry.";
             RecordActivity("Party", PartyStatus, ToastSeverity.Error);
             AddToast("Party", PartyStatus, ToastSeverity.Error);
-            await _logger.LogErrorAsync(PartyStatus, ex.Message);
+            AppLog.Error("Party", $"Restoring firewall snapshot failed ({ex.GetType().Name}).");
         }
         finally { _syncGate.Release(); }
     }
@@ -189,6 +193,7 @@ public partial class MainShellViewModel
         {
             _leaving = true;
             CanEditRules = false;
+            AppLog.Info("Party", "Leaving room.");
             await _connection.LeaveAsync();
         }
         if (_partyLifetime != null) await _partyLifetime;
@@ -205,6 +210,7 @@ public partial class MainShellViewModel
         switch (msg.GetProperty("type").GetString())
         {
             case "joined":
+                AppLog.Info("Party", "Connected.");
                 _session.Id = msg.GetProperty("id").GetString()!;
                 string code = PartyProtocol.Normalize(msg.GetProperty("code").GetString())!;
                 PartyCode = code.Insert(3, "-");
@@ -236,6 +242,7 @@ public partial class MainShellViewModel
                 if (changed)
                 {
                     ShowTransferPrompt = false;
+                    AppLog.Info("Party", $"Host changed, local host={PartyHost}.");
                     RecordActivity("Party", $"Host changed to {hostName}.", ToastSeverity.Info);
                     if (!first && _session.Latest != null) await SyncLatestAsync();
                 }
@@ -246,11 +253,13 @@ public partial class MainShellViewModel
                 var state = PartyProtocol.ParseState(msg);
                 if (state == null || _definitionProvider.GetServerDefinitionById(state.GameId)?.Id != state.GameId)
                 {
+                    AppLog.Warn("Party", "Skipped invalid state_update.");
                     WarnParty("Ignored an invalid party selection or unknown game.");
                     return;
                 }
                 if (_session.Latest?.GameId != state.GameId && state.Revision > (_session.Latest?.Revision ?? 0)) ResetPartyPings();
                 if (_session.Receive(state)) await SyncLatestAsync();
+                else AppLog.Info("Party", $"Skipped state_update {state.Revision}, paused={_session.Paused}.");
                 break;
             case "refresh_pings":
                 BeginPartyRefresh(msg);
@@ -273,10 +282,10 @@ public partial class MainShellViewModel
 
     private void WarnParty(string message)
     {
+        AppLog.Warn("Party", "Sync warning.");
         PartyStatus = message;
         RecordActivity("Party", message, ToastSeverity.Warning);
         AddToast("Party", message, ToastSeverity.Warning);
-        _ = _logger.LogWarningAsync(message);
     }
 
     private async Task SyncLatestAsync()
@@ -297,6 +306,7 @@ public partial class MainShellViewModel
                 throw new InvalidDataException();
             var catalog = _activeServerDataService.GetServerData();
             await _partyRules!.ApplyAsync(state, definition, catalog);
+            AppLog.Info("Party", $"Applied state_update {state.Revision}, blocked={state.BlockedClusterIds.Length}.");
             await SyncRoutes();
             await RefreshServerFirewallStatesAsync();
             PartyStatus = $"Synced {game.DisplayName} · {state.BlockedClusterIds.Length} blocked.";
@@ -306,7 +316,7 @@ public partial class MainShellViewModel
         catch (Exception ex)
         {
             WarnParty("Sync failed. Check firewall access and resume sync.");
-            await _logger.LogErrorAsync("Party sync failed", ex.Message);
+            AppLog.Failure("Party", ex);
         }
         finally
         {
@@ -362,6 +372,7 @@ public partial class MainShellViewModel
     {
         if (PartyHost || _connection == null || _leaving || IsBusyOperation) return;
         _session.Paused = !_session.Paused;
+        AppLog.Info("Party", $"Pause Sync={_session.Paused}.");
         CanEditRules = false;
         await SendPauseAsync();
         if (!_session.Paused) await SyncLatestAsync();

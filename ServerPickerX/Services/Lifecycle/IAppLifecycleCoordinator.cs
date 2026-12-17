@@ -119,12 +119,13 @@ namespace ServerPickerX.Services.Lifecycle
                 using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
                 client.Connect(3000);
                 using var writer = new StreamWriter(client);
+                AppLog.Info("Activation", code == null ? "Activating running instance." : "Forwarding invite.");
                 writer.Write(PartyProtocol.Normalize(code) is { } valid ? "P:" + valid : "ACTIVATE");
                 writer.Flush();
             }
             catch (Exception ex)
             {
-                _ = _logger.LogWarningAsync($"Activation forwarding failed: {ex.Message}");
+                _ = _logger.LogWarningAsync($"[Lifecycle] Activation forwarding failed: {ex.Message}");
             }
         }
 
@@ -162,7 +163,7 @@ namespace ServerPickerX.Services.Lifecycle
                     }
                     catch (Exception ex)
                     {
-                        await _logger.LogWarningAsync($"Activation listener failed: {ex.Message}");
+                        await _logger.LogWarningAsync($"[Lifecycle] Activation listener failed: {ex.Message}");
                         await Task.Delay(1000, token);
                     }
                 }
@@ -174,14 +175,14 @@ namespace ServerPickerX.Services.Lifecycle
             FirewallInspectionResult inspection = await _firewallService.InspectOwnedRulesAsync(includeLegacy: true, cancellationToken);
             if (!inspection.Succeeded)
             {
-                await _logger.LogWarningAsync($"Startup firewall rule inspection failed: {inspection.ErrorMessage}");
+                await _logger.LogWarningAsync($"[Lifecycle] Startup firewall rule inspection failed: {inspection.ErrorMessage}");
                 return [];
             }
 
             IReadOnlyList<FirewallOwnershipRule> active = inspection.Rules.Where(r => r.IsEnabled).ToList();
             if (active.Count > 0)
             {
-                await _logger.LogInfoAsync($"Detected {active.Count} active application-managed or legacy firewall rule(s) on startup.");
+                await _logger.LogInfoAsync($"[Lifecycle] Detected {active.Count} active application-managed or legacy firewall rule(s) on startup.");
             }
 
             return active;
@@ -258,7 +259,7 @@ namespace ServerPickerX.Services.Lifecycle
                 if (!cleanup.Succeeded)
                 {
                     string err = string.Join("; ", cleanup.Errors.Select(e => e.Message));
-                    await _logger.LogErrorAsync("Exit cleanup failed to remove all ServerPicker+ firewall rules", err);
+                    await _logger.LogErrorAsync("[Lifecycle] Exit cleanup failed to remove all ServerPicker+ firewall rules", err);
                     return new ShutdownResult(
                         ShutdownDecision.CleanupFailed,
                         string.IsNullOrWhiteSpace(err) ? "Failed to unblock all application-managed servers." : err,

@@ -68,6 +68,7 @@ public partial class MainShellViewModel
         TunnelAvailable = windows ? await Task.Run(WindowsWireGuardTunnelService.IsAvailable) :
             OperatingSystem.IsLinux() && File.Exists("/usr/bin/wg") && File.Exists("/usr/sbin/ip");
         OfferWireGuard = windows && !TunnelAvailable;
+        AppLog.Info("WireGuard", $"Available={TunnelAvailable}.");
         ProviderStatus = TunnelAvailable ? "WireGuard ready" : windows ?
             "Install the official WireGuard for Windows app, then choose Re-check." : "WireGuard tools missing";
     }
@@ -124,10 +125,7 @@ public partial class MainShellViewModel
         RouteStatus = "Registering a public key with Cloudflare…";
         try
         {
-            using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
-            {
-                Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 65536
-            };
+            using var http = WarpProfileGenerator.CreateClient();
             var profile = await new WarpProfileGenerator(http).RegisterAsync(true);
             if (OperatingSystem.IsWindows())
                 WindowsSecurity.Write(WindowsSecurity.Saved, WindowsSecurity.Protect(profile));

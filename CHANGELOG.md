@@ -4,6 +4,13 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
+## [v1.2.2] - 2026-12-17 · Pre-release
+
+- Fixed WARP registration on Windows. The app now activates new devices when Cloudflare returns them disabled, handles IPv4-only responses and keeps the endpoint port intact. Failed requests show the HTTP status.
+- Diagnostics checks which interface Windows or Linux actually selects for internet and Valve relay traffic. Dormant filter bindings no longer count as VPNs. Virtual LANs and ServerPicker+ tunnels have their own section.
+- Added checks for running game boosters, proxies and firewall policies. The scan tells you when it can't verify a setting.
+- The log now records app, firewall, preset, Party, routing, recovery and updater events. It flushes after each write and keeps five files of up to 5 MiB each. Credentials and invite links are redacted.
+
 ## [v1.2.1] - 2026-12-17 · Pre-release
 
 - Windows can now compare direct and WireGuard paths for each Valve relay cluster. The app checks for match traffic first, verifies the handshake and keeps only the routes that improve latency or loss.

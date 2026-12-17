@@ -135,7 +135,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                     }
                     else
                     {
-                        await _loggerService.LogWarningAsync($"iptables block failed for '{serverKey}': {stdErr}");
+                        await _loggerService.LogWarningAsync($"[Firewall] iptables block failed for '{serverKey}': {stdErr}");
                         failedItems.Add(new FirewallItemError(serverKey, string.IsNullOrWhiteSpace(stdErr) ? $"iptables exited with {exitCode}" : stdErr));
                     }
                 }
@@ -151,7 +151,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync("Failed to block servers via iptables", ex.Message);
+                await _loggerService.LogErrorAsync("[Firewall] Failed to block servers via iptables", ex.Message);
                 return new FirewallOperationResult
                 {
                     Succeeded = false,
@@ -194,7 +194,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                         if (listExit != 0 && !IsMissingChainError(err))
                         {
                             string msg = string.IsNullOrWhiteSpace(err) ? $"iptables exited with {listExit}" : err;
-                            await _loggerService.LogWarningAsync($"iptables inspect failed during unblock for '{serverKey}': {msg}");
+                            await _loggerService.LogWarningAsync($"[Firewall] iptables inspect failed during unblock for '{serverKey}': {msg}");
                             failedItems.Add(new FirewallItemError(serverKey, msg));
                             continue;
                         }
@@ -219,7 +219,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync("Failed to unblock servers via iptables", ex.Message);
+                await _loggerService.LogErrorAsync("[Firewall] Failed to unblock servers via iptables", ex.Message);
                 return new FirewallOperationResult
                 {
                     Succeeded = false,
@@ -244,7 +244,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync("Failed to inspect Linux iptables rules", ex.Message);
+                await _loggerService.LogErrorAsync("[Firewall] Failed to inspect Linux iptables rules", ex.Message);
                 return new FirewallInspectionResult
                 {
                     Succeeded = false,
@@ -337,7 +337,7 @@ namespace ServerPickerX.Services.SystemFirewalls
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await _loggerService.LogErrorAsync("Failed during application-scoped Linux firewall cleanup", ex.Message);
+                await _loggerService.LogErrorAsync("[Firewall] Failed during application-scoped Linux firewall cleanup", ex.Message);
                 return new FirewallCleanupResult
                 {
                     Succeeded = false,
@@ -425,7 +425,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                     : detail);
             }
 
-            await _loggerService.LogInfoAsync($"Application-scoped iptables cleanup removed {cleanup.RemovedCount} rule(s).");
+            await _loggerService.LogInfoAsync($"[Firewall] Application-scoped iptables cleanup removed {cleanup.RemovedCount} rule(s).");
 
             await _messageBoxService.ShowMessageBoxAsync(
                 _localizationService.GetLocaleValue("MessageBoxInfoTitle"),
@@ -442,7 +442,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                 (int newExit, _, string err) = await RunIptablesAsync(["-N", FirewallOwnershipService.LinuxChainName], cancellationToken);
                 if (newExit != 0)
                 {
-                    await _loggerService.LogWarningAsync($"Unable to create iptables chain {FirewallOwnershipService.LinuxChainName}: {err}");
+                    await _loggerService.LogWarningAsync($"[Firewall] Unable to create iptables chain {FirewallOwnershipService.LinuxChainName}: {err}");
                     return false;
                 }
             }
@@ -454,7 +454,7 @@ namespace ServerPickerX.Services.SystemFirewalls
                 (int addJumpExit, _, string err) = await RunIptablesAsync(["-I", "INPUT", "1", "-j", FirewallOwnershipService.LinuxChainName], cancellationToken);
                 if (addJumpExit != 0)
                 {
-                    await _loggerService.LogWarningAsync($"Unable to hook iptables chain {FirewallOwnershipService.LinuxChainName} into INPUT: {err}");
+                    await _loggerService.LogWarningAsync($"[Firewall] Unable to hook iptables chain {FirewallOwnershipService.LinuxChainName} into INPUT: {err}");
                     return false;
                 }
             }

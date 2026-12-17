@@ -35,6 +35,7 @@ internal sealed record Pop(string Id, string Name, string Flag, string[] Address
 
 internal sealed class RelayMonitor(string game, Pop[] pops)
 {
+    private int _lastPid;
     private readonly Dictionary<string, Pop> _index = pops.SelectMany(p => p.Addresses.Select(ip => (ip, p))).ToDictionary(x => x.ip, x => x.p);
     private readonly Dictionary<Pop, int> _traffic = [];
     private Dictionary<string, int> _timeouts = [];
@@ -56,8 +57,14 @@ internal sealed class RelayMonitor(string game, Pop[] pops)
     public void Observe(int id, byte[] data, Func<int, string?> image)
     {
         if (Remote(id, data) is not { } remote || !_index.TryGetValue(remote, out var pop)) return;
-        string? path = image(BitConverter.ToInt32(data));
+        int pid = BitConverter.ToInt32(data);
+        string? path = image(pid);
         if (path == null || !Matches(game, Path.GetFileName(path))) return;
+        if (_lastPid != pid)
+        {
+            _lastPid = pid;
+            AppLog.Info("ETW", $"Detected {Path.GetFileName(path)}, PID {pid}.");
+        }
         lock (_traffic)
         {
             _traffic[pop] = _traffic.GetValueOrDefault(pop) + 1;

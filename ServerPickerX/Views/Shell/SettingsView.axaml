@@ -468,6 +468,10 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
+                    <TextBlock IsVisible="{Binding NoActiveConflicts}" Foreground="{DynamicResource SemanticGreenBrush}"
+                               Text="No active network or policy conflicts detected" TextWrapping="Wrap" />
+                    <TextBlock IsVisible="{Binding IncompleteScan}" Foreground="{DynamicResource SemanticAmberBrush}"
+                               Text="Some checks were unavailable. Results may be incomplete." TextWrapping="Wrap" />
                     <Border IsVisible="{Binding DetectedConflicts.Count}"
                             Background="{DynamicResource SemanticAmberTintBrush}"
                             BorderBrush="{DynamicResource SemanticAmberBorderBrush}"
@@ -475,7 +479,7 @@
                             CornerRadius="8"
                             Padding="14">
                         <StackPanel Spacing="6">
-                            <TextBlock Text="Potential Network / Policy Conflicts (Read-Only)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemanticAmberBrush}" />
+                            <TextBlock Text="Active Conflicts" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemanticAmberBrush}" />
                             <ItemsControl ItemsSource="{Binding DetectedConflicts}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -485,6 +489,17 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
+                    <StackPanel IsVisible="{Binding NetworkNotes.Count}" Spacing="6" Margin="4,0">
+                        <TextBlock Text="Virtual networks and other information" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding NetworkNotes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,2"
+                                               Foreground="{DynamicResource OledTextSecondaryBrush}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
 
                     <Border Background="{DynamicResource OledCardBrush}" BorderBrush="{DynamicResource OledBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
                         <StackPanel Spacing="12">

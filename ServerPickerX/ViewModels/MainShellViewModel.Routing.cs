@@ -45,6 +45,14 @@ public partial class MainShellViewModel
     public bool IsRoutingTabVisible => CurrentSection == ShellSection.Routing;
 
 
+    partial void OnRouteStatusChanged(string value)
+    {
+        if (value.StartsWith("Measuring ", StringComparison.Ordinal)) return;
+        int detail = value.IndexOf(" Could not connect to ", StringComparison.Ordinal);
+        AppLog.Info("Routing", detail < 0 ? value : value[..detail]);
+    }
+    partial void OnRelayStatusChanged(string value) => AppLog.Info("Relay", value);
+
     private Pop[] Catalog() => SelectedGame != null && _activeServerDataService != null
         ? Pop.From(_activeServerDataService.GetServerData(), SelectedGame.Id) : [];
 
@@ -75,6 +83,7 @@ public partial class MainShellViewModel
         if (pops.Length == 0) { LiveQuality = "Refresh the official Valve server list first."; return; }
         _watch = new CancellationTokenSource();
         Monitoring = true;
+        AppLog.Info("Routing", OperatingSystem.IsWindows() ? "Starting ETW monitor." : "Starting conntrack monitor.");
         _monitorTask = MonitorAsync(pops, _watch.Token);
     }
 
@@ -114,6 +123,7 @@ public partial class MainShellViewModel
                     guard = new();
                     samples.Clear();
                     _current = pop;
+                    AppLog.Info("Routing", $"Ingress changed to {pop.Id}.");
                     _changed?.TrySetResult(pop);
                 }
                 Ingress = $"{pop.Name} · {pop.Id} · {(_routes.Active.ContainsKey(pop.Id) ? "Routed" : "Direct")}";
@@ -126,11 +136,15 @@ public partial class MainShellViewModel
                 var live = Summarize(samples);
                 LiveQuality = $"ICMP · {live} · {live.Jitter} ms jitter · {samples.Count} samples";
                 if (AutoReroute && samples.Count >= 5 && guard.Sustained(live, now) &&
-                    now - _lastAttempt > 60000 && RerouteCommand.CanExecute(null)) RerouteCommand.Execute(null);
+                    now - _lastAttempt > 60000 && RerouteCommand.CanExecute(null))
+                {
+                    AppLog.Info("Routing", "Automatic reroute triggered.");
+                    RerouteCommand.Execute(null);
+                }
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception) { LiveQuality = "Monitor unavailable. Check ETW access or install conntrack and check permissions."; }
+        catch (Exception ex) { AppLog.Failure("Routing", ex); LiveQuality = "Monitor unavailable. Check ETW access or install conntrack and check permissions."; }
         finally
         {
             CancelMonitor();
@@ -140,11 +154,13 @@ public partial class MainShellViewModel
             _watch?.Dispose();
             _watch = null;
             Monitoring = false;
+            AppLog.Info("Routing", "Monitor stopped.");
         }
     }
 
     private void ResetIngress()
     {
+        if (_current != null) AppLog.Info("Routing", "Ingress flow ended.");
         _current = null;
         HasRelay = false;
         Ingress = "Waiting for game traffic";
@@ -188,6 +204,7 @@ public partial class MainShellViewModel
         _lastAttempt = Environment.TickCount64;
         try
         {
+            AppLog.Info("Routing", $"Reroute requested for {active.Id}.");
             RelayStatus = "Checking alternative relays…";
             var available = (await OpenPops()).Where(p => p.Id != active.Id).ToArray();
             var checks = await Task.WhenAll(available.Select(async p => (Pop: p, Sample: await Probe(p, 3, token))));
@@ -307,6 +324,7 @@ public partial class MainShellViewModel
             if (pops.Length == 0) throw new IOException();
             async Task<Quality[]> Measure() => await Task.WhenAll(pops.Select(p => Probe(p, 10, token)));
             RouteStatus = "Measuring direct paths…";
+            AppLog.Info("Routing", $"Comparing {pops.Length} POPs with {_profiles.Count} profiles.");
             var direct = await Measure();
             var rows = new List<RouteResult>();
             var skipped = new List<string>();
@@ -340,6 +358,7 @@ public partial class MainShellViewModel
             if (rows.Count == 0) throw new RouteError("No profile connected. Check the endpoints or import another .conf.");
             RouteResults = rows;
             await ActivateWinners(token);
+            AppLog.Info("Routing", $"Benchmark complete: {_routes.Active.Count} routed, {pops.Length - _routes.Active.Count} direct, {skipped.Count} failed profiles.");
             if (skipped.Count > 0) RouteStatus += $" Could not connect to {string.Join(", ", skipped)}.";
             if (PartyActive) await RefreshPartyPingsAsync();
         }
@@ -411,6 +430,7 @@ public partial class MainShellViewModel
             _routeGame = "";
             RouteResults = [];
             foreach (var row in AllServers) row.RouteSummary = "";
+            AppLog.Info("Recovery", $"Clearing routes, reset={recover}.");
             await _routes.Clear(recover);
             if (recover)
             {
@@ -423,6 +443,7 @@ public partial class MainShellViewModel
         }
         catch (Exception)
         {
+            AppLog.Error("Recovery", "Split-route reset failed.");
             RouteStatus = "Reset failed. Check adapter and firewall permissions.";
             AddToast("Check routing", RouteStatus, ToastSeverity.Error);
         }

@@ -58,6 +58,13 @@ internal sealed class PartyConnection(string name, string version) : IPartyConne
                             result = await socket.ReceiveAsync(buffer.AsMemory(used), timeout.Token);
                             if (result.MessageType == WebSocketMessageType.Close)
                             {
+                                string reason = socket.CloseStatusDescription switch
+                                {
+                                    "Kicked by host" => "Kicked by host",
+                                    "Left party" => "Left party",
+                                    _ => socket.CloseStatus?.ToString() ?? "unspecified"
+                                };
+                                AppLog.Info("Party", $"Socket closed {(int?)socket.CloseStatus} ({reason}).");
                                 if ((int?)socket.CloseStatus == 4003)
                                     throw new IOException("The host removed you from the party.");
                                 return;
@@ -92,6 +99,7 @@ internal sealed class PartyConnection(string name, string version) : IPartyConne
                     throw new IOException(code == null ? "Code in use. Try creating again." : "Party full (12/12).");
                 if (socket.HttpStatusCode == HttpStatusCode.NotFound) throw new IOException("Party ended or code not found.");
                 if (_token == null || ++failures > 3) throw new IOException("Lost connection to the party.", ex);
+                AppLog.Warn("Party", $"Reconnecting, attempt {failures} ({ex.GetType().Name}).");
                 status("Reconnecting to the party…");
                 await Task.Delay(1000 * failures, _stop.Token);
             }
@@ -111,6 +119,8 @@ internal sealed class PartyConnection(string name, string version) : IPartyConne
 
     public async Task<bool> SendAsync(JsonObject msg)
     {
+        if (msg["type"]?.GetValue<string>() is "kick" or "kick_all" or "transfer_host" or "state_update")
+            AppLog.Info("Party", $"Sending {msg["type"]}.");
         var socket = _socket;
         if (socket == null) return false;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);

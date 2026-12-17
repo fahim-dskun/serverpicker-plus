@@ -130,7 +130,7 @@ jobs:
           else
             edit_flags+=(--latest)
           fi
-          notes=../docs/RELEASE_NOTES_V1.2.1.md
+          notes=../docs/RELEASE_NOTES_V1.2.2.md
           if [[ ! -f "$notes" ]] || ! grep -Fq "/download/$GITHUB_REF_NAME/" "$notes"; then
             notes=../docs/RELEASE_NOTES_V1.0.md
           fi

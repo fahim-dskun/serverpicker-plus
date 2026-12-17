@@ -150,7 +150,7 @@ namespace ServerPickerX.Tests.Services.Versions
             VersionService service = CreateService(handler, out _);
 
             VersionCheckResult stableResult = await service.CheckForUpdatesAsync(isManual: true);
-            Assert.Equal("1.2.1", stableResult.CurrentVersion);
+            Assert.Equal("1.2.2", stableResult.CurrentVersion);
             Assert.Equal(VersionCheckStatus.UpdateAvailable, stableResult.Status);
             Assert.Equal("1.3.0", stableResult.LatestVersion);
         }
@@ -160,15 +160,15 @@ namespace ServerPickerX.Tests.Services.Versions
         {
             var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("[{\"tag_name\":\"v1.2.1\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2.1\"}]", Encoding.UTF8, "application/json")
+                Content = new StringContent("[{\"tag_name\":\"v1.2.2\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2.2\"}]", Encoding.UTF8, "application/json")
             });
             VersionService service = CreateService(handler, out _);
 
             VersionCheckResult result = await service.CheckForUpdatesAsync(isManual: true);
 
-            Assert.Equal("1.2.1", result.CurrentVersion);
+            Assert.Equal("1.2.2", result.CurrentVersion);
             Assert.Equal(VersionCheckStatus.UpToDate, result.Status);
-            Assert.Equal("1.2.1", result.LatestVersion);
+            Assert.Equal("1.2.2", result.LatestVersion);
         }
 
         [Fact]
@@ -191,7 +191,7 @@ namespace ServerPickerX.Tests.Services.Versions
         [Fact]
         public async Task CheckForUpdatesAsync_SkipsPrereleases()
         {
-            const string payload = "[{\"tag_name\":\"v1.3.0-beta.1\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.3.0-beta.1\"},{\"tag_name\":\"v1.2.1\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2.1\"}]";
+            const string payload = "[{\"tag_name\":\"v1.3.0-beta.1\",\"prerelease\":true,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.3.0-beta.1\"},{\"tag_name\":\"v1.2.2\",\"prerelease\":false,\"html_url\":\"https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2.2\"}]";
             var stableOnlyService = CreateService(
                 new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
                 {
@@ -200,9 +200,9 @@ namespace ServerPickerX.Tests.Services.Versions
                 out _);
 
             VersionCheckResult stableResult = await stableOnlyService.CheckForUpdatesAsync(isManual: true);
-            Assert.Equal("1.2.1", stableResult.CurrentVersion);
+            Assert.Equal("1.2.2", stableResult.CurrentVersion);
             Assert.Equal(VersionCheckStatus.UpToDate, stableResult.Status);
-            Assert.Equal("1.2.1", stableResult.LatestVersion);
+            Assert.Equal("1.2.2", stableResult.LatestVersion);
         }
     }
 }

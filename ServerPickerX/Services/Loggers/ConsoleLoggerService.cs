@@ -14,7 +14,7 @@ namespace ServerPickerX.Services.Loggers
                 logMessage += $" | Details: {details}";
             }
 
-            System.Diagnostics.Debug.WriteLine(logMessage);
+            System.Diagnostics.Debug.WriteLine(FileLoggerService.Clean(logMessage));
 
             return Task.CompletedTask;
         }
@@ -23,7 +23,7 @@ namespace ServerPickerX.Services.Loggers
         {
             string logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] INFO: {message}";
 
-            System.Diagnostics.Debug.WriteLine(logMessage);
+            System.Diagnostics.Debug.WriteLine(FileLoggerService.Clean(logMessage));
 
             return Task.CompletedTask;
         }
@@ -32,7 +32,7 @@ namespace ServerPickerX.Services.Loggers
         {
             string logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] WARNING: {message}";
 
-            System.Diagnostics.Debug.WriteLine(logMessage);
+            System.Diagnostics.Debug.WriteLine(FileLoggerService.Clean(logMessage));
 
             return Task.CompletedTask;
         }

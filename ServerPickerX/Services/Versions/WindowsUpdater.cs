@@ -32,6 +32,15 @@ internal static class WindowsUpdater
         return manager.IsInstalled && !manager.IsPortable ? manager : null;
     }
 
+    internal static bool Installed
+    {
+        get
+        {
+            try { return Manager(false) != null; }
+            catch (Exception ex) { AppLog.Failure("Updates", ex); return false; }
+        }
+    }
+
     public static async Task<string?> AvailableAsync(bool beta)
     {
         if (!HasLauncher) return null;
@@ -75,7 +84,7 @@ internal static class WindowsUpdater
                 }
                 catch (Exception ex)
                 {
-                    Trace.TraceWarning($"Update failed: {ex.Message}");
+                    AppLog.Failure("Updates", ex);
                     start.ArgumentList.Clear();
                     start.ArgumentList.Add(ChildFlag);
                     start.ArgumentList.Add("--update-failed");
@@ -94,7 +103,9 @@ internal static class WindowsUpdater
         if (Environment.IsPrivilegedProcess || manager?.IsInstalled != true)
             throw new InvalidOperationException("Start ServerPicker+ from the installed shortcut.");
         var update = await manager.CheckForUpdatesAsync() ?? throw new IOException("No update available.");
+        AppLog.Info("Updates", $"Downloading {update.TargetFullRelease.Version}, beta={beta}");
         await manager.DownloadUpdatesAsync(update);
+        AppLog.Info("Updates", "Applying downloaded package and restarting.");
         if (manager.IsInstalled) manager.ApplyUpdatesAndRestart(update.TargetFullRelease);
     }
 }
