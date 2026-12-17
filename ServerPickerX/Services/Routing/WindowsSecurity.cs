@@ -22,7 +22,9 @@ internal static class WindowsSecurity
     private static bool Trusted(IdentityReference? sid) => Admins.Equals(sid) || SystemAccount.Equals(sid);
     internal static void CheckPrivate(FileSystemInfo info)
     {
-        if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new UnauthorizedAccessException();
+        // DirectoryInfo caches the missing state from the pre-create Exists check.
+        info.Refresh();
+        if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new UnauthorizedAccessException();
         FileSystemSecurity acl = info is DirectoryInfo dir ? dir.GetAccessControl() : ((FileInfo)info).GetAccessControl();
         var rules = acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList();
         if (!Trusted(acl.GetOwner(typeof(SecurityIdentifier))) || rules.Any(r => !Trusted(r.IdentityReference)) ||
