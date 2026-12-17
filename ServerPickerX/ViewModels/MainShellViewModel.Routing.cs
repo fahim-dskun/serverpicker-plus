@@ -187,7 +187,7 @@ public partial class MainShellViewModel
     [RelayCommand]
     private async Task RerouteAsync()
     {
-        if (_current is not { } active || _watch == null || !_ruleTask.IsCompleted || Benchmarking || IsBusyOperation) return;
+        if (_current is not { } active || _watch == null || _watch.IsCancellationRequested || !_ruleTask.IsCompleted || Benchmarking || IsBusyOperation) return;
         var token = _watch.Token;
         _lastAttempt = Environment.TickCount64;
         try
@@ -273,7 +273,7 @@ public partial class MainShellViewModel
                 token.ThrowIfCancellationRequested();
                 RouteStatus = $"Measuring {profile.Name}…";
                 await _routes.Connect(profile, _profiles.IndexOf(profile), pops);
-                await MeasureWarmup();
+                await Probe(pops[0], 1, token);
                 var routed = await Measure();
                 await _routes.Clear();
                 for (int i = 0; i < pops.Length; i++)
@@ -286,7 +286,6 @@ public partial class MainShellViewModel
                     var delta = sample.Ms < 0 || direct[i].Ms < 0 ? "" : $" · {sample.Ms - direct[i].Ms:+0;-0;0} ms";
                     rows.Add(new(pop.Id, $"Direct {direct[i]} → {profile.Name} {sample}{delta}", profile.Name));
                 }
-                async Task MeasureWarmup() => await Probe(pops[0], 1, token);
             }
             token.ThrowIfCancellationRequested();
             RouteResults = rows;

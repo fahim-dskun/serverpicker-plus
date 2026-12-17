@@ -83,7 +83,12 @@ internal sealed class SplitRoutes
         await RouteTools.Run(Ip, ["address", "add", profile.Address + "/32", "dev", device, "noprefixroute"]);
         await RouteTools.Run(Ip, ["link", "set", "dev", device, "mtu", "1380", "up"]);
         foreach (string ip in ips)
+        {
             await RouteTools.Run(Ip, ["route", "add", ip + "/32", "dev", device]);
+            var lookup = await RouteTools.Run(Ip, ["-4", "route", "get", ip]);
+            if (!lookup.Contains($" dev {device} ", StringComparison.Ordinal))
+                throw new IOException("Route verification failed.");
+        }
         foreach (var pop in pops) Active[pop.Id] = profile;
     }
 

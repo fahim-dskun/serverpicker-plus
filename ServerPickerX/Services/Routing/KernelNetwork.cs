@@ -10,6 +10,8 @@ namespace ServerPickerX.Services.Routing;
 // Windows SDK evntrace.h, evntcons.h. Only 64-bit Windows is packaged.
 internal static class KernelNetwork
 {
+    private const uint ProcessTraceModeRealTime = 0x00000100;
+    private const uint ProcessTraceModeEventRecord = 0x10000000;
     private static readonly Guid Provider = new("7dd42a49-5329-4832-8dfd-43d979153a88");
     private delegate void EventCallback(IntPtr record);
 
@@ -93,7 +95,7 @@ internal static class KernelNetwork
             try
             {
                 Check(EnableTraceEx2(session, Provider, 1, 4, 0x10, 0, 0, 0));
-                var log = new TraceLog { LoggerName = logger, Mode = 0x100001, EventRecordCallback = Marshal.GetFunctionPointerForDelegate(callback) };
+                var log = new TraceLog { LoggerName = logger, Mode = ProcessTraceModeRealTime | ProcessTraceModeEventRecord, EventRecordCallback = Marshal.GetFunctionPointerForDelegate(callback) };
                 ulong handle = OpenTraceW(ref log);
                 if (handle == ulong.MaxValue) throw new Win32Exception(Marshal.GetLastWin32Error());
                 try
