@@ -23,7 +23,7 @@ internal interface IWindowsTunnelHost
     bool OwnedService(string name);
     bool HasConfig(string name);
     void DeleteConfig(string name);
-    Task Install(string name, string config, CancellationToken token);
+    Task Install(string name, WireProfile profile, string[] ips, CancellationToken token);
     Task Uninstall(string name);
     Task<bool> Ready(string name, string key, string[] ips, CancellationToken token);
     int? Adapter(string name);
@@ -47,7 +47,6 @@ internal sealed class WindowsWireGuardTunnelService(IWindowsTunnelHost host) : I
     {
         string name = Name(slot);
         var ips = pops.SelectMany(p => p.Addresses).Distinct().ToArray();
-        string config = profile.Configuration(ips, windows: true);
         await Remove(name);
         if (host.Adapter(name) != null) throw new RouteError("Another adapter uses this name. Check WireGuard.");
         token.ThrowIfCancellationRequested();
@@ -56,7 +55,7 @@ internal sealed class WindowsWireGuardTunnelService(IWindowsTunnelHost host) : I
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
             limit.CancelAfter(TimeSpan.FromSeconds(8));
-            await host.Install(name, config, limit.Token);
+            await host.Install(name, profile, ips, limit.Token);
             while (!await host.Ready(name, profile.PublicKey, ips, limit.Token))
                 await Task.Delay(250, limit.Token);
             // The service keeps the running configuration in memory. Do not leave keys for a reboot.
@@ -66,6 +65,7 @@ internal sealed class WindowsWireGuardTunnelService(IWindowsTunnelHost host) : I
         {
             await Remove(name);
             token.ThrowIfCancellationRequested();
+            if (ex is RouteError) throw;
             throw new RouteError(ex is OperationCanceledException
                 ? "WireGuard didn't confirm the handshake and relay routes within 8 seconds. Check the endpoint or import another profile."
                 : "WireGuard couldn't start. Check the installation, profile and administrator permissions.");
@@ -76,7 +76,8 @@ internal sealed class WindowsWireGuardTunnelService(IWindowsTunnelHost host) : I
     {
         bool service = host.OwnedService(name);
         int? index = service || _pending.Contains(name) ? host.Adapter(name) : null;
-        if (service) await host.Uninstall(name);
+        try { if (service) await host.Uninstall(name); }
+        finally { host.DeleteConfig(name); }
         var start = Stopwatch.GetTimestamp();
         while (host.OwnedService(name) || index.HasValue && (host.Adapter(name) != null || !host.Removed(index.Value)))
         {
@@ -84,7 +85,6 @@ internal sealed class WindowsWireGuardTunnelService(IWindowsTunnelHost host) : I
                 throw new RouteError("WireGuard is still active. Open Settings → Recovery and reset the split-route tunnel.");
             await Task.Delay(200);
         }
-        host.DeleteConfig(name);
         _pending.Remove(name);
     }
 
@@ -143,9 +143,14 @@ internal sealed class WindowsTunnelHost : IWindowsTunnelHost
 
     private Tools? _tools;
     private Tools Verified() => Find() ?? throw new RouteError("Install the official WireGuard for Windows first.");
-    public async Task Install(string name, string config, CancellationToken token)
+    public async Task Install(string name, WireProfile profile, string[] ips, CancellationToken token)
     {
         _tools = Verified();
+        string config = profile.Configuration(ips, windows: true);
+        string endpoint = profile.Endpoint.Split(':')[0];
+        var addresses = await Dns.GetHostAddressesAsync(endpoint, AddressFamily.InterNetwork, token);
+        if (addresses.Length == 0 || addresses.Any(ip => ips.Contains(ip.ToString()) || ip.ToString() == profile.Address))
+            throw new RouteError("The endpoint conflicts with a tunnel address or cannot be resolved.");
         byte[] bytes = Encoding.UTF8.GetBytes(config);
         try { WindowsSecurity.Write(Config(name), bytes); }
         finally { CryptographicOperations.ZeroMemory(bytes); }
@@ -170,9 +175,18 @@ internal sealed class WindowsTunnelHost : IWindowsTunnelHost
             var output = await RouteTools.Run(_tools!.Wg, ["show", name, "latest-handshakes"], token: token);
             if (output.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is not [var peer, var timestamp] ||
                 peer != key || !long.TryParse(timestamp, out var time) || time <= 0) return false;
+            string allowed = await RouteTools.Run(_tools.Wg, ["show", name, "allowed-ips"], token: token);
+            if (!ExactPeerRoutes(allowed, key, ips)) throw new RouteError("Unexpected WireGuard peer or relay addresses.");
             return Covers(index, ips);
         }
         catch (IOException ex) when (ex is not RouteError) { return false; }
+    }
+
+    internal static bool ExactPeerRoutes(string output, string key, string[] ips)
+    {
+        var fields = output.Split([' ', '\t', '\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries);
+        return fields.Length == ips.Length + 1 && fields[0] == key &&
+            ips.Select(ip => ip + "/32").ToHashSet().SetEquals(fields.Skip(1));
     }
 
     internal static bool Covers(int index, string[] ips)

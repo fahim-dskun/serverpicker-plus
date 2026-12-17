@@ -517,7 +517,7 @@
                                                     <TextBlock Text="{Binding ReachabilityText}" FontSize="11"
                                                                Foreground="{DynamicResource OledTextMutedBrush}" />
                                                     <TextBlock Text="{Binding RouteSummary}" MaxWidth="128" FontSize="11" TextTrimming="CharacterEllipsis"
-                                                               ToolTip.Tip="{Binding RouteSummary}" Foreground="{DynamicResource SemanticGreenBrush}"
+                                                               ToolTip.Tip="{Binding RouteDetail}" Foreground="{DynamicResource SemanticGreenBrush}"
                                                                IsVisible="{Binding RouteSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                     <TextBlock Text="{Binding PartyPingSummary}" FontSize="11" FontWeight="Medium"
                                                                IsVisible="{Binding PartyPingSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

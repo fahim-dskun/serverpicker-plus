@@ -21,7 +21,7 @@
 
 # ServerPicker+
 
-Testing [v1.2](https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2)? Download it manually to try the new controls and [routing preview](#routing-preview). The downloads below are for stable v1.1.0.
+Testing [v1.2.1](https://github.com/fahim-dskun/serverpicker-plus/releases/tag/v1.2.1)? See the [routing preview](#routing-preview). Installed v1.2 users can enable **Include Beta Updates** and check for updates. The downloads below are for stable v1.1.0.
 
 Games like Counter-Strike 2 and Deadlock don't let you pick a specific matchmaking region out of the box. That gets annoying fast when you queue late at night into faraway servers, or when you play with friends in different regions and matchmaking keeps dropping everyone on a server that only works well for one person.
 
@@ -169,17 +169,26 @@ Open **Routing → Start Monitoring** with the game selected. Windows checks UDP
 
 **Reroute Away From This Relay** adds a temporary outbound UDP block for the current POP. It requires clean replies from two other unblocked POPs. Without a new flow, the app releases the block after five seconds. Stopping monitoring, leaving Routing or losing the flow also releases it. Auto-reroute starts off and looks for at least ten seconds of degradation. A switch can interrupt play. Try a practice match first.
 
-### Compare paths on Linux
+### Compare paths on Windows and Linux
 
-Install `wireguard-tools`, `iproute2`, `iptables` and `conntrack`. Between matches, import up to six single-peer IPv4 WireGuard profiles, including compatible WARP profiles. **Compare & Use Best** temporarily routes open POPs through each profile in turn. It samples one relay per POP ten times. A profile must save at least 8 ms by default or reduce measured loss by at least one percentage point. Slower or lossier paths stay direct. Ten probes give a rough loss estimate in 10-point increments.
+1. Open **Routing → Split routes** between matches. On Windows, choose **Install WireGuard**, finish the official installation and click **Re-check**. If winget is unavailable, the button opens [WireGuard's download page](https://www.wireguard.com/install/). Linux needs `wireguard-tools`, `iproute2`, `iptables` and `conntrack`.
+2. Choose **Add Free Cloudflare WARP** and review the terms before registering a public key. This experimental integration uses Cloudflare's consumer registration endpoint. It needs no WARP app or account, but Cloudflare may decline the request or change the response.
+3. Alternatively, choose **Import WireGuard .conf**. Use a single-peer profile with an IPv4 address from Proton VPN, Mullvad, Surfshark, NordVPN if your plan offers a compatible export, or [your own relay](#your-own-relay). You can compare up to six profiles.
+4. Click **Compare & Use Best**. The app checks for match traffic, measures each open relay cluster directly, then tries each profile in turn. On Windows it checks the handshake and route table before probing. The table shows both samples, the difference and the path in use.
 
-The app rebuilds each profile in memory, ignoring DNS, scripts and imported routes. It passes keys to `wg` over standard input. Routes and peer AllowedIPs use individual /32 addresses from Valve's SDR response for the chosen game. All processes contacting those exact IPs share the path. Other destinations keep their existing routes. Applied winners follow local and party firewall changes. Disconnect, switch games or leave the party to discard the profiles. After a crash use **Settings → Recovery → Reset Temporary Routes and Adapters**.
+A route needs to save at least 8 ms by default or reduce measured loss by at least one percentage point, without worsening either metric. Adjust **Minimum gain** to change the latency threshold. Ten ICMP probes to one relay per POP give only a rough estimate of loss. If no route qualifies, the app stays direct. Otherwise it reconnects each winning profile with just its winning relay IPs. Party members use their own measured paths as the host changes which servers are open.
 
-Windows tunnel creation is locked pending independent verification of the driver's WHQL status. The app checks for the installed WARP CLI and leaves its settings alone. A consumer connect command cannot guarantee an approved Include-only policy.
+### What changes on your PC
+
+ServerPicker+ bundles no VPN driver. Windows uses the installed WireGuard client's signed command-line tools. The app builds fresh configs from selected fields and ignores imported routes, DNS and scripts. Only exact IPv4 `/32` destinations from Valve's relay list are eligible. Any app contacting one of those IPs shares its path. Other destinations keep their existing routes.
+
+On Windows, only Administrators and SYSTEM can access the temporary config. ServerPicker+ deletes it after the handshake and protects the saved WARP profile with current-user DPAPI. **Forget WARP** removes the local copy. Linux passes keys to `wg` on standard input. Imported profiles and Linux WARP keys stay in memory for this session. Keep your original files private.
+
+**Disconnect** removes the active tunnels. Switching games, leaving a party or exiting the app also clears them. After a crash, open **Settings → Recovery → Reset Split-Route Tunnel**. This checks ServerPicker+ services separately from your other WireGuard tunnels.
 
 ### Your own relay
 
-Review [setup-wireguard-relay.sh](tools/setup-wireguard-relay.sh) before running it as root on a fresh Ubuntu VM. For CS2, run `sudo bash tools/setup-wireguard-relay.sh YOUR_PUBLIC_IPV4 730`. Replace 730 with 1422450 for Deadlock, 3065800 for Marathon or 2073850 for THE FINALS. The script installs packages, enables IPv4 forwarding, adjusts UDP buffers and starts a WireGuard service on UDP 51820. Allow that port from your client IP in the VM and cloud firewalls. Transfer `/root/serverpicker.conf` privately and import it on Linux. Keep one key per player. The script doesn't log traffic. System and cloud logs are separate. The allowed IP list is a snapshot, so check it when Valve changes the catalog. Stop the service with `sudo systemctl disable --now wg-quick@spprelay`.
+Review [setup-wireguard-relay.sh](tools/setup-wireguard-relay.sh) before running it as root on a fresh Ubuntu VM. For CS2, run `sudo bash tools/setup-wireguard-relay.sh YOUR_PUBLIC_IPV4 730`. Replace 730 with 1422450 for Deadlock, 3065800 for Marathon or 2073850 for THE FINALS. The script installs packages, enables IPv4 forwarding, adjusts UDP buffers and starts a WireGuard service on UDP 51820. Allow that port from your client IP in the VM and cloud firewalls. Transfer `/root/serverpicker.conf` privately and import it in Routing. Keep one key per player. The script doesn't log traffic. System and cloud logs are separate. The allowed IP list is a snapshot, so check it when Valve changes the catalog. Stop the service with `sudo systemctl disable --now wg-quick@spprelay`.
 
 ### Party service
 
@@ -189,7 +198,7 @@ The desktop app connects to `wss://serverpicker-party.fahimzzmn93.workers.dev`. 
 
 The installed Windows app uses Velopack. Choose **Download & Restart** to install an update. Portable Windows and Linux builds show **Open Releases** so you can download and replace the files yourself.
 
-Stable updates are the default. In v1.2, turn on **Settings → General → Include Beta Updates** for GitHub pre-releases. The next check uses the new setting. After a maintainer promotes a release, it becomes eligible for stable users on their next check.
+Stable updates are the default. From v1.2 onward, turn on **Settings → General → Include Beta Updates** for GitHub pre-releases. The next check uses the new setting. After a maintainer promotes a release, it becomes eligible for stable users on their next check.
 
 ## Frequently asked questions
 
@@ -203,7 +212,7 @@ It can prevent matches on faraway or poorly routed relays, but it cannot speed u
 Editing Windows Firewall rules and Linux `iptables` rules requires elevated privileges. ServerPicker+ never touches game files and only manages its own tagged firewall rules.
 
 **Is ServerPicker+ a VPN?**
-By default the app uses your existing network. On Linux you can explicitly compare and use WireGuard profiles for Valve relay addresses.
+By default the app uses your existing network. On Windows and Linux you can explicitly compare and use WireGuard profiles for Valve relay addresses.
 
 **What if matchmaking takes too long or fails to confirm a match?**
 You likely blocked too many nearby regions. Unblock one or two nearby backup regions, or click **Unblock All (This Game)**.
@@ -273,7 +282,7 @@ Release outputs go to `ServerPickerX/bin/Release/net10.0/<win-x64|linux-x64>/pub
 
 ## Release builds
 
-Pushes to `develop` test both platforms and build the packages. To publish a testing build, run **Tag a release** on `develop` with the short tag (for example, `v1.2`). The workflow compares it with `1.2.0`, packs the normalized version, verifies the uploaded checksums and marks the release as a GitHub pre-release. Promotion is manual.
+Pushes to `develop` test both platforms and build the packages. To publish a testing build, run **Tag a release** on `develop` with the tag (for example, `v1.2.1`). The workflow compares it with `1.2.1`, packs the normalized version, verifies the uploaded checksums and marks the release as a GitHub pre-release. Promotion is manual.
 
 ## Credits
 

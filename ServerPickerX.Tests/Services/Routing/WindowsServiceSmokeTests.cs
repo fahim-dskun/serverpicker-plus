@@ -46,7 +46,7 @@ public class WindowsServiceSmokeTests
         {
             WindowsSecurity.Write(WindowsSecurity.Saved, WindowsSecurity.Protect(peer));
             Assert.Equal(peer.ProfileText(), WindowsSecurity.Load()!.ProfileText());
-            await host.Install(peerName, peer.Configuration(["155.133.226.70"], true), default);
+            await host.Install(peerName, peer, ["155.133.226.70"], default);
             WindowsSecurity.CheckPrivate(new FileInfo(Path.Combine(WindowsSecurity.Root, peerName + ".conf")));
             for (int i = 0; i < 40 && host.Adapter(peerName) == null; i++) await Task.Delay(200);
             Assert.True(host.OwnedService(peerName));

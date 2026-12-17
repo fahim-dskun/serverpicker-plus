@@ -118,9 +118,40 @@ internal static class WindowsSecurity
     [DllImport("wintrust.dll")] private static extern IntPtr WTHelperGetProvSignerFromChain(IntPtr data, uint index, int counterSigner, uint counterIndex);
     [DllImport("wintrust.dll")] private static extern IntPtr WTHelperGetProvCertFromChain(IntPtr signer, uint index);
 
+    // Reject writable PATH entries even if they contain a genuine copy of the EXE.
+    // A writable sibling directory would also let an untrusted user supply DLLs.
+    private static bool SafeInstallLocation(FileInfo file)
+    {
+        var installer = new SecurityIdentifier("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
+        bool Allowed(IdentityReference? sid) => Trusted(sid) || installer.Equals(sid);
+        const FileSystemRights modify = FileSystemRights.Write | FileSystemRights.Delete |
+            FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+        for (FileSystemInfo? info = file; info != null; info = (info as DirectoryInfo)?.Parent ?? (info as FileInfo)?.Directory)
+        {
+            if (info is DirectoryInfo { Parent: null }) break;
+            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+            FileSystemSecurity acl = info is DirectoryInfo dir ? dir.GetAccessControl() : file.GetAccessControl();
+            if (!Allowed(acl.GetOwner(typeof(SecurityIdentifier)))) return false;
+            foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+                if (rule.AccessControlType == AccessControlType.Allow &&
+                    !rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly) &&
+                    (rule.FileSystemRights & modify) != 0 && !Allowed(rule.IdentityReference)) return false;
+        }
+        return true;
+    }
+
+    internal static string? Winget()
+    {
+        string apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
+        return Directory.EnumerateDirectories(apps, "Microsoft.DesktopAppInstaller_*__8wekyb3d8bbwe")
+            .OrderDescending().Select(dir => Path.Combine(dir, "winget.exe"))
+            .FirstOrDefault(path => SignedBy(path, "Microsoft Corporation"));
+    }
+
     internal static bool SignedBy(string path, string publisher)
     {
         if (!File.Exists(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return false;
+        if (!SafeInstallLocation(new FileInfo(path))) return false;
         var file = new FileTrust { Size = (uint)Marshal.SizeOf<FileTrust>(), Path = Marshal.StringToCoTaskMemUni(path) };
         var data = new TrustData { Size = (uint)Marshal.SizeOf<TrustData>(), File = Marshal.AllocHGlobal((int)file.Size),
             Ui = 2, Choice = 1, Action = 1, Flags = 0x1000 }; // Authenticode, no interactive prompts or network fetches

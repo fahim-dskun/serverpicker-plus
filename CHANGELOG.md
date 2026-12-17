@@ -4,6 +4,13 @@ All notable changes to **ServerPicker+** are documented in this file.
 
 This project is a modified fork of [Server Picker X](https://github.com/FN-FAL113/server-picker-x) by `FN-FAL113`, licensed under GPL v3.
 
+## [v1.2.1] - 2026-12-17 · Pre-release
+
+- Windows can now compare direct and WireGuard paths for each Valve relay cluster. The app checks for match traffic first, verifies the handshake and keeps only the routes that improve latency or loss.
+- Add a free Cloudflare WARP profile or import a single-peer WireGuard config on Windows or Linux. If Cloudflare declines registration, file import still works.
+- See the active path and ping difference on Servers. Party recommendations use each player's own path.
+- Windows saves WARP keys with DPAPI and removes temporary configs after startup. Recovery can clear leftover ServerPicker+ tunnel services after a crash.
+
 ## [v1.2] - 2026-12-16 · Pre-release
 
 - **Use Selected** keeps all checked servers open. **Toggle Selected** flips individual rows. Right-click a checked row to use the whole selection.

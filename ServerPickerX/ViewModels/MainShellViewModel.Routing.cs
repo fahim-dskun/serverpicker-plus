@@ -309,11 +309,19 @@ public partial class MainShellViewModel
             RouteStatus = "Measuring direct paths…";
             var direct = await Measure();
             var rows = new List<RouteResult>();
+            var skipped = new List<string>();
             foreach (var profile in _profiles.ToArray())
             {
                 token.ThrowIfCancellationRequested();
                 RouteStatus = $"Measuring {profile.Name}…";
-                await _routes.Connect(profile, _profiles.IndexOf(profile), pops, token);
+                try { await _routes.Connect(profile, _profiles.IndexOf(profile), pops, token); }
+                catch (IOException) when (_profiles.Count > 1 && !token.IsCancellationRequested)
+                {
+                    // Never try the next profile until teardown is confirmed.
+                    await _routes.Clear(recover: OperatingSystem.IsWindows());
+                    skipped.Add(profile.Name);
+                    continue;
+                }
                 await Probe(pops[0], 1, token);
                 var routed = await Measure();
                 await _routes.Clear();
@@ -329,8 +337,10 @@ public partial class MainShellViewModel
                 }
             }
             token.ThrowIfCancellationRequested();
+            if (rows.Count == 0) throw new RouteError("No profile connected. Check the endpoints or import another .conf.");
             RouteResults = rows;
             await ActivateWinners(token);
+            if (skipped.Count > 0) RouteStatus += $" Could not connect to {string.Join(", ", skipped)}.";
             if (PartyActive) await RefreshPartyPingsAsync();
         }
         catch (Exception error)
@@ -365,8 +375,9 @@ public partial class MainShellViewModel
         foreach (var row in AllServers)
         {
             var ids = _winners.Keys.Where(p => row.RelayModels.Any(r => p.Addresses.Contains(r.IPv4))).Select(p => p.Id);
-            row.RouteSummary = RouteResults.FirstOrDefault(r => ids.Contains(r.Pop) && r.Path == r.Active)?.Comparison ??
-                (RouteResults.Count == 0 ? "" : "Direct");
+            var result = RouteResults.FirstOrDefault(r => ids.Contains(r.Pop) && r.Path == r.Active);
+            row.RouteSummary = result != null ? $"{result.Delta} · {result.Path}" : RouteResults.Count == 0 ? "" : "Direct";
+            row.RouteDetail = result?.Comparison ?? row.RouteSummary;
         }
     }
 

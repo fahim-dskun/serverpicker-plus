@@ -21,6 +21,7 @@ internal static class RouteTools
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
             RedirectStandardError = true, CreateNoWindow = true
         };
+        if (OperatingSystem.IsWindows()) start.WorkingDirectory = Path.GetDirectoryName(file)!;
         foreach (string arg in args) start.ArgumentList.Add(arg);
         using var child = Process.Start(start) ?? throw new IOException("Could not start " + file);
         using var stop = timeout.Token.Register(() => { try { child.Kill(); } catch (InvalidOperationException) { } });

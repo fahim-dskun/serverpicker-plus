@@ -45,6 +45,18 @@ public class SplitRouteTests
     }
 
     [Fact]
+    public void RequireExactWireGuardPeerAndDestinations()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string peer = Key;
+        var routes = $"{peer}\t155.133.226.70/32 155.133.226.68/32\n";
+        Assert.True(WindowsTunnelHost.ExactPeerRoutes(routes, peer, Frankfurt.Addresses));
+        Assert.False(WindowsTunnelHost.ExactPeerRoutes(routes, Key, Frankfurt.Addresses));
+        Assert.False(WindowsTunnelHost.ExactPeerRoutes(routes + "0.0.0.0/0", peer, Frankfurt.Addresses));
+        Assert.False(WindowsTunnelHost.ExactPeerRoutes(routes, peer, [Frankfurt.Addresses[0]]));
+    }
+
+    [Fact]
     public void DpapiRoundTripProtectsProfileAndRejectsTampering()
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -115,7 +127,7 @@ public class SplitRouteTests
         public void DeleteConfig(string name) => Configs.Remove(name);
         public int? Adapter(string name) => Services.Contains(name) ? 10 : null;
         public bool Removed(int index) => true;
-        public Task Install(string name, string config, CancellationToken token)
+        public Task Install(string name, WireProfile profile, string[] ips, CancellationToken token)
         {
             Starts++;
             Services.Add(name);

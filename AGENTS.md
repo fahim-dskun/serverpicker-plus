@@ -101,10 +101,12 @@ dotnet test --filter "FullyQualifiedName=ServerPickerX.Models.ServerModelTests.P
 
 ## Routing and release checks
 
-- Accept only exact IPv4 relay addresses from Valve's HTTPS catalog for a supported app ID. Never accept routes from profiles, chat, room data or custom server URLs. Never run imported commands or persist private keys.
-- Windows monitoring uses the kernel network ETW provider and limited process image queries. Linux uses read-only conntrack. Keep driver loading and automatic WARP switching disabled unless certification and exact split scope are verified.
+- Accept only exact IPv4 relay addresses from Valve's HTTPS catalog for a supported app ID. Never accept routes from profiles, chat, room data or custom server URLs. Never run imported commands or persist plaintext keys.
+- Windows monitoring uses the kernel network ETW provider and limited process image queries. Linux uses read-only conntrack. Use only the installed, signed WireGuard for Windows tools. Never bundle a driver or switch the consumer WARP client.
+- Rebuild single-peer configs from permitted fields, including imports from Proton, Mullvad, NordVPN or a VPS. Drop DNS, scripts and supplied routes. Use exact Valve /32s, verify handshakes and paths, then narrow to open POPs that beat Direct. Test real Windows services only on disposable runners.
+- Require consent before free WARP registration. Mock the endpoint in tests. Keep temporary configs restricted to Administrators and SYSTEM, remove them after startup and use current-user DPAPI for the saved Windows profile.
 - Test native Linux route changes only inside an isolated network namespace. Keep the two-alternative guard and five-second rollback independent of probe timing. Temporary rules stay separate from party and preset snapshots.
-- For v1.2 use develop, source 1.2.0 and annotated tag v1.2. Verify both GitHub feeds and the Latest pointer. Stable promotion is a separate maintainer action.
+- For v1.2.1 use develop, source 1.2.1 and annotated tag v1.2.1. Verify both GitHub feeds and the Latest pointer. Stable promotion is a separate maintainer action.
 
 ## Other Instructions
 - If you are unsure how to do something, use `gh_grep` tools to search code examples from GitHub or use `context7` tools to search for project/code documentations

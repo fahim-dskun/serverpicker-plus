@@ -79,13 +79,11 @@ public partial class MainShellViewModel
         ProviderStatus = "Waiting for WireGuard installation…";
         try
         {
-            var alias = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Microsoft", "WindowsApps", "winget.exe");
-            if (WindowsSecurity.SignedBy(alias, "Microsoft Corporation"))
+            if (await Task.Run(WindowsSecurity.Winget) is { } alias)
             {
                 using var process = Process.Start(new ProcessStartInfo(alias)
                 {
-                    UseShellExecute = false,
+                    UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(alias)!,
                     ArgumentList = { "install", "--id", "WireGuard.WireGuard", "-e", "--source", "winget" }
                 });
                 if (process != null) await process.WaitForExitAsync();
